@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0e12">
 <title>BLACKZONE OPS — Vertical Tactical FPS</title>
 <style>
   :root {
@@ -20,10 +23,10 @@
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font); }
-  #game-wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
-  #view { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -moz-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; background: var(--bg); color: var(--text); font-family: var(--font); position: fixed; inset: 0; }
+  #game-wrap { position: fixed; inset: 0; width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; max-width: 100%; max-height: 100%; overflow: hidden; background: #000; touch-action: none; }
+  #view { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 
   #damage-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 42%, rgba(220,38,38,0.72) 100%); opacity: 0; transition: opacity 0.12s ease-out; }
   #flash-overlay { position: absolute; inset: 0; pointer-events: none; background: rgba(255,250,230,0.92); opacity: 0; transition: opacity 0.18s ease-out; }
@@ -70,7 +73,7 @@
   #medal-title { font-size: 15px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,0.55); }
   #medal-sub { font-size: 9.5px; color: #e5e7eb; margin-top: 1px; }
 
-  #hud { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #hud { position: absolute; inset: 0; pointer-events: none; display: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #hud.active { display: block; }
 
   .hud-top-left { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 5px; }
@@ -183,7 +186,7 @@
 
   .gp-focus { outline: 2px solid var(--sky) !important; outline-offset: 2px; box-shadow: 0 0 14px rgba(56,189,248,0.55) !important; }
 
-  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(6,9,13,0.85), rgba(10,14,18,0.65)); backdrop-filter: blur(4px); padding: 12px; z-index: 20; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(6,9,13,0.85), rgba(10,14,18,0.65)); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); z-index: 20; }
   .overlay.hidden { display: none; }
   .menu-card { width: 100%; max-width: 750px; background: rgba(11,15,21,0.95); border: 1px solid var(--panel-border); border-radius: 14px; padding: 18px 22px; box-shadow: 0 24px 64px rgba(0,0,0,0.75); max-height: 95vh; overflow-y: auto; }
   .brand-kicker { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--accent-bright); text-transform: uppercase; }
@@ -254,6 +257,17 @@
   .phone-btn.fire { background: rgba(239,68,68,0.5); border-color: rgba(248,113,113,0.7); grid-column: span 2; height: 50px; font-size: 12px; }
   .phone-btn:active { transform: scale(0.95); background: rgba(56,189,248,0.48); }
   .phone-btn.active { background: rgba(52,211,153,0.52); border-color: #34d399; color: #ecfdf5; }
+  @media (max-width: 720px) {
+    .hud-top-left { transform: scale(0.76); transform-origin: top left; }
+    .hud-top-center { transform: translateX(-50%) scale(0.78); transform-origin: top center; }
+    .hud-top-right { transform: scale(0.8); transform-origin: top right; }
+    .hud-bot-left { transform: scale(0.82); transform-origin: bottom left; }
+    .hud-bot-right { transform: scale(0.82); transform-origin: bottom right; }
+    .menu-card { padding: 14px 14px; max-height: 92dvh; }
+    .brand-title { font-size: 28px; }
+    #phone-move-zone { left: max(12px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: 96px; height: 96px; }
+    .phone-btns { right: max(12px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  }
 </style>
 </head>
 <body>
@@ -1110,14 +1124,22 @@
     return `rgb(${r},${g},${b})`;
   }
   const _rgbCache = new Map();
-  function mixFog(rgbStr, fogRGB, t) {
-    if (t <= 0.02) return rgbStr;
-    let rgb = _rgbCache.get(rgbStr);
+  function mixFog(colStr, fogRGB, t) {
+    if (t <= 0.02) return colStr;
+    let rgb = _rgbCache.get(colStr);
     if (!rgb) {
-      const m = rgbStr.match(/\d+/g);
-      if (!m) return rgbStr;
-      rgb = [+m[0], +m[1], +m[2]];
-      _rgbCache.set(rgbStr, rgb);
+      if (colStr.charCodeAt(0) === 35) {
+        let hx = colStr.slice(1);
+        if (hx.length === 3) hx = hx[0]+hx[0]+hx[1]+hx[1]+hx[2]+hx[2];
+        const n = parseInt(hx, 16);
+        if (Number.isNaN(n)) return colStr;
+        rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      } else {
+        const m = colStr.match(/\d+/g);
+        if (!m || m.length < 3) return colStr;
+        rgb = [+m[0], +m[1], +m[2]];
+      }
+      _rgbCache.set(colStr, rgb);
     }
     const inv = 1 - t;
     return `rgb(${(rgb[0] * inv + fogRGB[0] * t) | 0},${(rgb[1] * inv + fogRGB[1] * t) | 0},${(rgb[2] * inv + fogRGB[2] * t) | 0})`;
@@ -1125,16 +1147,16 @@
   function buildWorldMesh(m) {
     const N = m.grid.length;
     const pal = m.palette === 'dust'
-      ? { w1:'#d2ae78', w2:'#a65839', w3:'#5e7a56', w4:'#c8a45c', w5:'#bd9968', w6:'#f59e0b', w7:'#8a7b67', roof:'#c29c68', roofUnder:'#3b2e20', fascia:'#735436', floorA:'#b38d58', floorB:'#9d7948', floorIn:'#4a3b2a' }
+      ? { w1:'#c8a878', w2:'#9f5c3e', w3:'#5e7459', w4:'#b89862', w5:'#b5966c', w6:'#ca8a04', w7:'#827768', roof:'#b89668', roofUnder:'#3b2e20', fascia:'#6b5035', floorA:'#a3875e', floorB:'#9b7f58', floorIn:'#463929', groundGrid:'rgba(0,0,0,0.06)' }
       : m.palette === 'yard'
-      ? { w1:'#5d6b7a', w2:'#9a3b2f', w3:'#1e5478', w4:'#d9a026', w5:'#4c5966', w6:'#facc15', w7:'#3e4c5a', roof:'#475569', roofUnder:'#1b222c', fascia:'#2b3644', floorA:'#3b424c', floorB:'#323842', floorIn:'#1f252e' }
+      ? { w1:'#5d6b7a', w2:'#8c3d32', w3:'#284f69', w4:'#c4922c', w5:'#4c5966', w6:'#d9a026', w7:'#3e4c5a', roof:'#475569', roofUnder:'#1b222c', fascia:'#2b3644', floorA:'#3a3f47', floorB:'#353a42', floorIn:'#20252c', groundGrid:'rgba(0,0,0,0.08)' }
       : m.palette === 'snow'
-      ? { w1:'#dbeafe', w2:'#93c5fd', w3:'#475569', w4:'#60a5fa', w5:'#cbd5e1', w6:'#38bdf8', w7:'#94a3b8', roof:'#eff6ff', roofUnder:'#334155', fascia:'#64748b', floorA:'#e2e8f0', floorB:'#cbd5e1', floorIn:'#475569' }
+      ? { w1:'#dbe4ee', w2:'#94a3b8', w3:'#475569', w4:'#64748b', w5:'#cbd5e1', w6:'#7dd3fc', w7:'#94a3b8', roof:'#e8eef5', roofUnder:'#334155', fascia:'#64748b', floorA:'#cbd5e1', floorB:'#c4cfdc', floorIn:'#434d5b', groundGrid:'rgba(51,65,85,0.06)' }
       : m.palette === 'jungle'
-      ? { w1:'#4d6b47', w2:'#6b5239', w3:'#2d5a3b', w4:'#7c6942', w5:'#3f5a3a', w6:'#a3e635', w7:'#525d49', roof:'#365334', roofUnder:'#1c2b1a', fascia:'#2c4228', floorA:'#3a5432', floorB:'#2f4729', floorIn:'#222e1d' }
+      ? { w1:'#4f6347', w2:'#6b533b', w3:'#335238', w4:'#736445', w5:'#42543a', w6:'#7c9a3d', w7:'#525a4b', roof:'#384d35', roofUnder:'#1d291b', fascia:'#2c3d29', floorA:'#3e4b36', floorB:'#394532', floorIn:'#21291d', groundGrid:'rgba(0,0,0,0.07)' }
       : m.palette === 'neon'
-      ? { w1:'#1e1b3a', w2:'#581c87', w3:'#0e7490', w4:'#e879f9', w5:'#2e1065', w6:'#22d3ee', w7:'#312e81', roof:'#171530', roofUnder:'#0a081a', fascia:'#d946ef', floorA:'#131126', floorB:'#1c1938', floorIn:'#0b0a17' }
-      : { w1:'#8b867d', w2:'#9a6c44', w3:'#4b5563', w4:'#c2a15f', w5:'#6e6a63', w6:'#facc15', w7:'#5c5852', roof:'#646a73', roofUnder:'#23272e', fascia:'#373c45', floorA:'#5f5b54', floorB:'#504c46', floorIn:'#2c2e33' };
+      ? { w1:'#1e1b3a', w2:'#581c87', w3:'#0e7490', w4:'#e879f9', w5:'#2e1065', w6:'#22d3ee', w7:'#312e81', roof:'#171530', roofUnder:'#0a081a', fascia:'#d946ef', floorA:'#181336', floorB:'#26174a', floorIn:'#0d0a1f', groundGrid:'rgba(34,211,238,0.34)' }
+      : { w1:'#858078', w2:'#8f6845', w3:'#4b5563', w4:'#a89362', w5:'#6b6760', w6:'#eab308', w7:'#5c5852', roof:'#61666e', roofUnder:'#23272e', fascia:'#373c45', floorA:'#52504b', floorB:'#4d4b46', floorIn:'#2b2d32', groundGrid:'rgba(0,0,0,0.07)' };
     const colFor = (c) => pal['w' + c] || pal.w1;
     const ROOF_T = 0.20;
 
@@ -1152,7 +1174,7 @@
         const baseCol = insideAny ? pal.floorIn : (((r / 2 + c / 2) % 2 === 0) ? pal.floorA : pal.floorB);
         pushQuad(ground,
           [[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]],
-          baseCol, 'rgba(0,0,0,0.10)', 'ground', (x0+x1)*0.5, (y0+y1)*0.5, 0
+          baseCol, pal.groundGrid, 'ground', (x0+x1)*0.5, (y0+y1)*0.5, 0
         );
       }
     }
@@ -1811,15 +1833,24 @@
   }
 
   function resize() {
+    const vv = window.visualViewport;
+    const cw = Math.round((vv && vv.width) || canvas.clientWidth || window.innerWidth || 800);
+    const ch = Math.round((vv && vv.height) || canvas.clientHeight || window.innerHeight || 600);
+    const wrap = $('game-wrap');
+    if (wrap && vv) { wrap.style.width = cw + 'px'; wrap.style.height = ch + 'px'; }
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const cw = canvas.clientWidth || window.innerWidth, ch = canvas.clientHeight || window.innerHeight;
     const scale = Math.min(dpr, 960 / Math.max(cw, 1));
-    W = Math.max(480, Math.floor(cw * Math.max(scale, 0.72)));
-    H = Math.max(270, Math.floor(ch * Math.max(scale, 0.72)));
+    W = Math.max(320, Math.floor(cw * Math.max(scale, 0.72)));
+    H = Math.max(240, Math.floor(ch * Math.max(scale, 0.72)));
     canvas.width = W; canvas.height = H;
     zBuffer = new Float32Array(W);
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+    window.visualViewport.addEventListener('scroll', resize);
+  }
 
   function updateMirrorLabels() {
     const dw = WEAPONS[config.loadout];
@@ -3294,7 +3325,7 @@
   $('btn-quit').addEventListener('click', () => { returnToMenu(); updatePhoneControls(); }); $('btn-play-again').addEventListener('click', handleDeployClick); $('btn-end-menu').addEventListener('click', () => { returnToMenu(); updatePhoneControls(); });
 
   function isFullscreen() {
-    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
   }
   function updateFullscreenButtons() {
     const fs = isFullscreen();
@@ -3305,14 +3336,14 @@
   function toggleFullscreen() {
     try {
       if (isFullscreen()) {
-        const ex = document.exitFullscreen || document.webkitExitFullscreen;
+        const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
         if (ex) {
           const p = ex.call(document);
           if (p && p.catch) p.catch(() => {});
         }
       } else {
         const el = document.documentElement;
-        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
         if (req) {
           const p = req.call(el);
           if (p && p.catch) p.catch(() => showToast('FULLSCREEN NOT SUPPORTED HERE', 1.5));
