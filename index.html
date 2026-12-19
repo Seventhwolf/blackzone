@@ -1179,7 +1179,8 @@
             const z0 = Math.max(0, nbH);
             const q = pts.map(([px, py, isTop]) => [px, py, isTop ? h : z0]);
             pushQuad(faces, q, shadeHex(base, shade), 'rgba(0,0,0,0.18)', 'wall', cx, cy, (z0+h)*0.5);
-            // Add crisp dark framed glass window on windowed building walls (cell === 5)
+            // Keep futuristic glowing glass panels strictly as a Neon City signature feature!
+            // Other maps use natural recessed openings matching their land (no glowing blue slabs everywhere).
             if (cell === 5 && h - z0 > 0.8) {
               const mx = (pts[0][0] + pts[1][0]) * 0.5, my = (pts[0][1] + pts[1][1]) * 0.5;
               const dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
@@ -1190,10 +1191,16 @@
                 [mx + dx*0.26, my + dy*0.26, wz1],
                 [mx - dx*0.26, my - dy*0.26, wz1]
               ];
-              // Tiny outward offset so window sits cleanly flush on the wall
               const ox = (cy < r + 0.5 ? -0.02 : cy > r + 0.5 ? 0.02 : 0);
               const oy = (cx < c + 0.5 ? -0.02 : cx > c + 0.5 ? 0.02 : 0);
-              pushQuad(faces, wpts.map(([x,y,z]) => [x+oy, y+ox, z]), '#1e3a5f', '#0f172a', 'win', mx+oy, my+ox, (wz0+wz1)*0.5, true);
+              const wCol = m.palette === 'neon' ? '#0ea5e9'
+                : m.palette === 'snow' ? '#334155'
+                : m.palette === 'dust' ? '#3b2b1e'
+                : m.palette === 'jungle' ? '#1c2b1a'
+                : m.palette === 'yard' ? '#1e293b'
+                : '#27272a';
+              const wStroke = m.palette === 'neon' ? '#e879f9' : '#0f172a';
+              pushQuad(faces, wpts.map(([x,y,z]) => [x+oy, y+ox, z]), wCol, wStroke, 'win', mx+oy, my+ox, (wz0+wz1)*0.5, m.palette === 'neon');
             }
           }
         };
@@ -1202,10 +1209,7 @@
         addSide(wH, [[c,r+1,0],[c,r,0],[c,r,1],[c,r+1,1]], 0.72, c, r+0.5);
         addSide(eH, [[c+1,r,0],[c+1,r+1,0],[c+1,r+1,1],[c+1,r,1]], 0.85, c+1, r+0.5);
 
-        // Extra yellow cross-brace accents on giant industrial cranes (cell === 6)
-        if (cell === 6) {
-          pushQuad(faces, [[c,r,h],[c+1,r,h],[c+1,r+1,h],[c,r+1,h]], '#facc15', '#18181b', 'top', c+0.5, r+0.5, h);
-        }
+        // Crane/tower tops use the single base top face above (no duplicate overlapping quad z-fighting!)
       }
     }
 
@@ -1864,7 +1868,7 @@
 
   function spawnBot(team, pos, name, role = 'atk') {
     const dw = WEAPONS[config.loadout];
-    const skill = AI_SKILL[config.diff];
+    const skill = AI_SKILL[config.diff] || AI_SKILL.regular;
     bots.push({
       id: Math.random().toString(36).slice(2,8),
       name, team, // 'blue' | 'red' | 'solo'
@@ -1898,6 +1902,11 @@
     $('medal-pop').classList.remove('show');
 
     const isOnlineMatch = !!(onlineState.enabled && onlineAssign);
+    if (isOnlineMatch) {
+      if (onlineAssign.mapKey && MAPS[onlineAssign.mapKey]) config.mapKey = onlineAssign.mapKey;
+      if (onlineAssign.mode) config.mode = onlineAssign.mode;
+      if (onlineAssign.diff) config.diff = onlineAssign.diff;
+    }
     player.team = isOnlineMatch ? (onlineAssign.myTeam || 'blue') : 'blue';
     const spawnArr = (config.mode === 'ffa' || config.mode === 'laststand') ? map.spawns : (player.team === 'red' ? map.spawnsRed : map.spawnsBlue);
     const spIdx = isOnlineMatch ? Math.min(spawnArr.length - 1, Math.max(0, onlineAssign.mySlot || 0)) : 0;
@@ -2564,7 +2573,7 @@
     }
 
     // --- Unified Tactical Bot AI (Supports Allies, Enemies & Free-for-All Solos!) ---
-    const skill = AI_SKILL[config.diff];
+    const skill = AI_SKILL[config.diff] || AI_SKILL.regular;
     for (let bi = bots.length - 1; bi >= 0; bi--) {
       const b = bots[bi]; if (!b) continue;
       if (!canStepAt(b.x, b.y, b.z, 0.2)) { const op = nearestOpenCell(b.x, b.y, b.z); b.x = op[0]; b.y = op[1]; }
@@ -2802,10 +2811,14 @@
     if (onlineState.enabled) {
       for (const pr of onlineState.peers.values()) {
         if (pr.tx != null) {
-          const k = Math.min(1, dt * 14);
-          pr.x += (pr.tx - pr.x) * k;
-          pr.y += (pr.ty - pr.y) * k;
-          pr.z += ((pr.tz || 0) - (pr.z || 0)) * k;
+          if (Math.hypot(pr.tx - pr.x, pr.ty - pr.y) > 4.0) {
+            pr.x = pr.tx; pr.y = pr.ty; pr.z = pr.tz || 0;
+          } else {
+            const k = Math.min(1, dt * 14);
+            pr.x += (pr.tx - pr.x) * k;
+            pr.y += (pr.ty - pr.y) * k;
+            pr.z += ((pr.tz || 0) - (pr.z || 0)) * k;
+          }
         }
       }
       onlineState.syncTimer -= dt;
@@ -2921,7 +2934,7 @@
 
       const dist = Math.sqrt(dist2);
       const fogT = Math.min(0.82, Math.max(0, (dist - 6) / 28));
-      ctx.fillStyle = q.isWindow ? q.col : mixFog(q.col, fogRGB, fogT);
+      ctx.fillStyle = (q.isWindow && map.palette === 'neon') ? q.col : mixFog(q.col, fogRGB, fogT);
       ctx.beginPath();
       ctx.moveTo(spts[0][0], spts[0][1]);
       for (let i = 1; i < spts.length; i++) ctx.lineTo(spts[i][0], spts[i][1]);
@@ -2942,7 +2955,7 @@
       const d2 = dx * dx + dy * dy;
       if (d2 > MAX_DIST * MAX_DIST) continue;
       // Front dot check
-      if (dx * fx + dy * fy < -3.0) continue;
+      if (dx * fx + dy * fy < -5.0) continue;
       gVis.push({ q, d: d2 });
     }
     gVis.sort((a, b) => b.d - a.d);
@@ -2961,7 +2974,7 @@
       } else if (q.kind === 'ceil') {
         if (eyeZ >= q.cz + 0.01) continue;
       }
-      if (dx * fx + dy * fy + dz * fz < -1.8) continue;
+      if (dx * fx + dy * fy + dz * fz < -3.8) continue;
       // Slight bias so window panes always draw cleanly right on top of their parent wall
       const sortD = q.isWindow ? d2 - 0.15 : q.kind === 'roofTop' ? d2 + 0.04 : d2;
       drawList.push({ isSprite: false, q, d: sortD });
@@ -3347,6 +3360,14 @@
     syncTimer: 0
   };
   const MAX_ONLINE_PLAYERS = 10;
+  const MAP_DEFAULT_SETTINGS = {
+    dust:      { mode: 'ctf',       diff: 'regular' },
+    yard:      { mode: 'dom',       diff: 'regular' },
+    killhouse: { mode: 'tdm',       diff: 'regular' },
+    snow:      { mode: 'hardpoint', diff: 'regular' },
+    jungle:    { mode: 'ctf',       diff: 'regular' },
+    neon:      { mode: 'tdm',       diff: 'regular' }
+  };
 
   function updatePhoneControls() {
     const el = $('phone-controls');
@@ -3445,9 +3466,14 @@
     if (onlineState.mmPingId) { clearInterval(onlineState.mmPingId); onlineState.mmPingId = null; }
 
     let blueTeam = [], redTeam = [];
+    let sharedMapKey = config.mapKey, sharedMode = config.mode, sharedDiff = config.diff;
     if (assignMsg && Array.isArray(assignMsg.blueTeam) && Array.isArray(assignMsg.redTeam)) {
       blueTeam = assignMsg.blueTeam.slice(0, 5);
       redTeam = assignMsg.redTeam.slice(0, 5);
+      if (assignMsg.mapKey && MAPS[assignMsg.mapKey]) sharedMapKey = assignMsg.mapKey;
+      const defs = MAP_DEFAULT_SETTINGS[sharedMapKey] || { mode: 'ctf', diff: 'regular' };
+      sharedMode = assignMsg.mode || defs.mode;
+      sharedDiff = assignMsg.diff || defs.diff;
     } else {
       const sorted = [...onlineState.mmPool.values()].sort((a, b) => a.id.localeCompare(b.id)).slice(0, MAX_ONLINE_PLAYERS);
       const seed = Math.floor(Date.now() / 5000) ^ sorted.reduce((acc, p) => acc + p.id.charCodeAt(p.id.length - 1), 0);
@@ -3457,7 +3483,13 @@
         else if (redTeam.length < 5) redTeam.push(p);
         else if (blueTeam.length < 5) blueTeam.push(p);
       });
-      sendNet({ type: 'mm_assign', blueTeam, redTeam, mode: config.mode, mapKey: config.mapKey });
+      // Automatically pick a RANDOM map + its default shared settings (personal loadout/perk/sens/audio stay untouched!)
+      const mapKeys = Object.keys(MAPS);
+      sharedMapKey = mapKeys[Math.abs(seed) % mapKeys.length];
+      const defs = MAP_DEFAULT_SETTINGS[sharedMapKey] || { mode: 'ctf', diff: 'regular' };
+      sharedMode = defs.mode;
+      sharedDiff = defs.diff;
+      sendNet({ type: 'mm_assign', blueTeam, redTeam, mode: sharedMode, mapKey: sharedMapKey, diff: sharedDiff });
     }
 
     const assignedMap = {};
@@ -3472,9 +3504,10 @@
     $('mm-title').textContent = 'MATCH FOUND • TEAMS ASSIGNED';
     $('mm-timer').textContent = 'GO!';
     $('mm-bar').style.width = '100%';
+    const _mName = (MAPS[sharedMapKey] && MAPS[sharedMapKey].name) || sharedMapKey.toUpperCase();
     $('mm-sub').textContent = otherHumans === 0
-      ? '0 other online players found — starting next match with bots!'
-      : `${otherHumans} online player${otherHumans === 1 ? '' : 's'} playing with you in your next match! (Random teams, max 5 per side)`;
+      ? `0 other online players found — ${ _mName } (${sharedMode.toUpperCase()}) with bots! Your personal settings kept.`
+      : `${otherHumans} online player${otherHumans === 1 ? '' : 's'} matched! RANDOM MAP: ${_mName} • ${sharedMode.toUpperCase()} (your personal settings kept)`;
     $('mm-list').style.display = 'none';
     $('mm-teams').style.display = 'grid';
     $('mm-blue-list').innerHTML = blueTeam.map(p => `<div class="mm-player-row"><span>${p.id===onlineState.myId?'YOU':p.name}</span><span class="mm-badge">${p.device||'PC'}</span></div>`).join('')
@@ -3493,7 +3526,10 @@
         blueCount: blueTeam.length,
         redCount: redTeam.length,
         totalHumans,
-        otherHumans
+        otherHumans,
+        mapKey: sharedMapKey,
+        mode: sharedMode,
+        diff: sharedDiff
       });
     }, 3400);
   }
