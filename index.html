@@ -1330,7 +1330,69 @@
         if (RAt(r, c+1) !== rh) pushQuad(faces, [[c+1,r,zBot],[c+1,r+1,zBot],[c+1,r+1,zTop],[c+1,r,zTop]], shadeHex(pal.fascia, 0.92), 'rgba(0,0,0,0.35)', 'fascia', c+1, r+0.5, (zBot+zTop)*0.5);
       }
     }
-    return { ground, faces, pal, ROOF_T };
+    // 4) Auto-place visible, climbable 3D ladders on tall towers & roofs!
+    const ladders = [];
+    const ladderSeen = new Set();
+    const tryAddLadder = (r, c, zTop, nr, nc, side) => {
+      if (nr < 1 || nc < 1 || nr >= N - 1 || nc >= N - 1) return false;
+      if (m.heights[nr][nc] > 0.15) return false;
+      const key = `${Math.floor(r / 6)}_${Math.floor(c / 6)}_${side}`;
+      if (ladderSeen.has(key)) return false;
+      ladderSeen.add(key);
+      let wx = c + 0.5, wy = r + 0.5, nx = 0, ny = 0;
+      if (side === 'n') { wy = r; ny = -1; }
+      else if (side === 's') { wy = r + 1; ny = 1; }
+      else if (side === 'w') { wx = c; nx = -1; }
+      else if (side === 'e') { wx = c + 1; nx = 1; }
+      const ox = wx + nx * 0.06, oy = wy + ny * 0.06;
+      const tx = ny !== 0 ? 1 : 0, ty = nx !== 0 ? 1 : 0;
+      const railCol = m.palette === 'neon' ? '#22d3ee' : m.palette === 'dust' ? '#5c4028' : '#334155';
+      const rungCol = m.palette === 'neon' ? '#e879f9' : '#d6a44b';
+      for (const s of [-0.22, 0.22]) {
+        const rx = ox + tx * s, ry = oy + ty * s;
+        pushQuad(faces,
+          [[rx - tx*0.03, ry - ty*0.03, 0], [rx + tx*0.03, ry + ty*0.03, 0],
+           [rx + tx*0.03, ry + ty*0.03, zTop + 0.28], [rx - tx*0.03, ry - ty*0.03, zTop + 0.28]],
+          railCol, 'rgba(0,0,0,0.45)', 'ladder', rx, ry, zTop * 0.5
+        );
+      }
+      const rungCount = Math.max(3, Math.floor(zTop / 0.38));
+      for (let i = 1; i <= rungCount; i++) {
+        const rz = (zTop / (rungCount + 0.3)) * i;
+        pushQuad(faces,
+          [[ox - tx*0.24, oy - ty*0.24, rz - 0.025], [ox + tx*0.24, oy + ty*0.24, rz - 0.025],
+           [ox + tx*0.24, oy + ty*0.24, rz + 0.025], [ox - tx*0.24, oy - ty*0.24, rz + 0.025]],
+          rungCol, 'rgba(0,0,0,0.35)', 'ladder', ox, oy, rz
+        );
+      }
+      ladders.push({
+        baseX: nc + 0.5, baseY: nr + 0.5, baseZ: 0,
+        wallX: ox, wallY: oy,
+        topX: c + 0.5, topY: r + 0.5, topZ: zTop,
+        side, nx, ny
+      });
+      return true;
+    };
+    for (let r = 2; r < N - 2; r++) {
+      for (let c = 2; c < N - 2; c++) {
+        const h = m.heights[r][c];
+        const rh = m.roofH ? m.roofH[r][c] : 0;
+        const cell = m.grid[r][c];
+        if (cell > 0 && h >= 1.35 && h <= 5.0) {
+          if (tryAddLadder(r, c, h, r - 1, c, 'n')) continue;
+          if (tryAddLadder(r, c, h, r + 1, c, 's')) continue;
+          if (tryAddLadder(r, c, h, r, c - 1, 'w')) continue;
+          if (tryAddLadder(r, c, h, r, c + 1, 'e')) continue;
+        } else if (cell === 0 && rh >= 1.35 && rh <= 5.0) {
+          const rTop = rh + ROOF_T;
+          if (RAt(r - 1, c) === 0 && m.heights[r - 1][c] <= 0.15) tryAddLadder(r, c, rTop, r - 1, c, 'n');
+          else if (RAt(r + 1, c) === 0 && m.heights[r + 1][c] <= 0.15) tryAddLadder(r, c, rTop, r + 1, c, 's');
+          else if (RAt(r, c - 1) === 0 && m.heights[r][c - 1] <= 0.15) tryAddLadder(r, c, rTop, r, c - 1, 'w');
+          else if (RAt(r, c + 1) === 0 && m.heights[r][c + 1] <= 0.15) tryAddLadder(r, c, rTop, r, c + 1, 'e');
+        }
+      }
+    }
+    return { ground, faces, pal, ROOF_T, ladders };
   }
 
   function findSafeOpenTile(m, x, y) {
@@ -1551,7 +1613,7 @@
   let devPinBuf = '', scoreSyncTimer = 0, lastMatchSummary = '';
 
   let state = 'menu', map = MAPS.dust, W = 960, H = 540, zBuffer = new Float32Array(1200), rafId = null, lastTime = 0;
-  const DEFAULT_HP = 200, DEFAULT_MOVE_SPEED = 3.5;
+  const DEFAULT_HP = 260, DEFAULT_MOVE_SPEED = 3.5;
 
   const player = {
     x: 6, y: 33, z: 0, vz: 0, vx: 0, vy: 0, grounded: true,
@@ -1583,7 +1645,7 @@
 
   const keys = {};
   let pointerLocked = false, draggingLook = false, lastDragX = 0, lastDragY = 0;
-  let hitmarkerTimer = 0, lowHpPulseTimer = 0, canMantleTarget = null, lastJumpTapTime = 0, nearbyAlly = null;
+  let hitmarkerTimer = 0, lowHpPulseTimer = 0, canMantleTarget = null, lastJumpTapTime = 0, nearbyAlly = null, nearbyLadder = null;
 
   // --- PlayStation Controller + WebHID DualSense Adaptive Triggers ---
   let activePadIndex = null, padConnected = false, padName = '', controllerMode = store.get('bz_ctrl_mode', false);
@@ -1759,7 +1821,7 @@
     if (r2Val>0.28) { AudioFX.init(); if (WEAPONS[player.weaponIdx].auto) player.firing=true; else if (!prevPadBtns[7]) fireWeapon(); } else if (prevPadBtns[7]) player.firing=false;
     if (justPressed(0)) tryJumpOrMantle();
     if (justPressed(1)) toggleCrouchOrSlide();
-    if (justPressed(2)) startReload();
+    if (justPressed(2)) { if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder); else if (!player.climbingLadder) startReload(); }
     if (justPressed(3)) { if (nearbyAlly) toggleAllyFollow(nearbyAlly); else cycleWeapon(1); }
     if (justPressed(4)) throwStun();
     if (justPressed(5)) throwGrenade();
@@ -1969,7 +2031,111 @@
     return team === (player.team || 'blue') ? BOT_NAMES_BLUE[idx % BOT_NAMES_BLUE.length] : BOT_NAMES_RED[idx % BOT_NAMES_RED.length];
   }
 
-  function spawnBot(team, pos, name, role = 'atk') {
+  function findNearbyLadder() {
+    if (!map || !map.mesh || !map.mesh.ladders || !map.mesh.ladders.length) return null;
+    let best = null, bestD = 1.48;
+    for (const lad of map.mesh.ladders) {
+      const dBase = Math.hypot(player.x - lad.baseX, player.y - lad.baseY);
+      const dWall = Math.hypot(player.x - lad.wallX, player.y - lad.wallY);
+      const dTop  = Math.hypot(player.x - lad.topX,  player.y - lad.topY);
+      // At bottom on the ground facing the tower
+      if (player.z < 0.75 && Math.min(dBase, dWall) < bestD) {
+        best = { ...lad, dir: 'up' }; bestD = Math.min(dBase, dWall);
+      } else if (player.z >= lad.topZ - 0.65 && dTop < 1.35) {
+        best = { ...lad, dir: 'down' }; bestD = dTop;
+      }
+    }
+    return best;
+  }
+  function startLadderClimb(lad) {
+    if (!lad || player.climbingLadder || player.mantling) return;
+    player.climbingLadder = true;
+    player.ladderData = lad;
+    player.ladderDir = lad.dir || 'up';
+    player.ladderProgress = 0;
+    player.ladderStartX = player.x; player.ladderStartY = player.y; player.ladderStartZ = player.z;
+    player.ladderEndX = lad.dir === 'down' ? lad.baseX : lad.topX;
+    player.ladderEndY = lad.dir === 'down' ? lad.baseY : lad.topY;
+    player.ladderEndZ = lad.dir === 'down' ? 0 : lad.topZ;
+    const climbDist = Math.max(1.0, Math.abs(player.ladderEndZ - player.ladderStartZ));
+    player.ladderDur = Math.max(0.45, climbDist / 4.8);
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.crouching = false; player.sliding = false; player.firing = false;
+    AudioFX.footstep(true, false);
+    rumble(0.22, 0.18, 70);
+  }
+  if ($('context-prompt')) {
+    $('context-prompt').addEventListener('click', () => {
+      if (state === 'playing' && nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder);
+    });
+  }
+
+  function findCoverSpotNear(ax, ay, maxR = 10) {
+    const N = map.grid.length;
+    const candidates = [];
+    for (let dy = -maxR; dy <= maxR; dy += 2) {
+      for (let dx = -maxR; dx <= maxR; dx += 2) {
+        const cx = Math.floor(ax + dx), cy = Math.floor(ay + dy);
+        if (cx < 2 || cy < 2 || cx >= N - 2 || cy >= N - 2) continue;
+        if (map.heights[cy][cx] > 0.15) continue;
+        // Must sit right beside a solid wall/barricade/crate for cover!
+        const hasCover = map.heights[cy-1][cx] > 0.5 || map.heights[cy+1][cx] > 0.5 || map.heights[cy][cx-1] > 0.5 || map.heights[cy][cx+1] > 0.5;
+        if (hasCover) candidates.push([cx + 0.5, cy + 0.5]);
+      }
+    }
+    if (!candidates.length) return findSafeOpenTile(map, ax, ay);
+    return candidates[(Math.random() * candidates.length) | 0];
+  }
+  function findNearestRoofSpot(x, y, preferTeam = null) {
+    const N = map.grid.length;
+    const opts = [];
+    for (let r = 2; r < N - 2; r++) {
+      for (let c = 2; c < N - 2; c++) {
+        const h = map.heights[r][c];
+        const rh = map.roofH ? map.roofH[r][c] : 0;
+        const cell = map.grid[r][c];
+        let zTop = 0;
+        if (cell > 0 && h >= 1.25 && h <= 4.35) zTop = h;
+        else if (cell === 0 && rh >= 1.25 && rh <= 4.35) zTop = rh + 0.20;
+        if (zTop <= 0) continue;
+        // Needs an adjacent open ground tile to mantle/climb from
+        const adj = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].find(([ar,ac]) => ar>1 && ac>1 && ar<N-2 && ac<N-2 && map.heights[ar][ac] <= 0.15);
+        if (!adj) continue;
+        const d = Math.hypot(c + 0.5 - x, r + 0.5 - y);
+        const sideBonus = (preferTeam === 'blue' && c < N/2) || (preferTeam === 'red' && c > N/2) ? -8 : 0;
+        opts.push({ x: c + 0.5, y: r + 0.5, z: zTop, mountX: adj[1] + 0.5, mountY: adj[0] + 0.5, score: d + sideBonus + Math.random() * 14 });
+      }
+    }
+    if (!opts.length) return null;
+    opts.sort((a, b) => a.score - b.score);
+    return opts[(Math.random() * Math.min(4, opts.length)) | 0];
+  }
+  function assignBotPersonalZone(b) {
+    if (b.archetype !== 'def' && b.archetype !== 'hider') return;
+    let ax = b.x, ay = b.y;
+    if (config.mode === 'ctf') {
+      const base = b.team === 'blue' ? map.blueBase : map.redBase;
+      ax = base.x + (Math.random() - 0.5) * 10; ay = base.y + (Math.random() - 0.5) * 10;
+    } else if (config.mode === 'hardpoint' && match.flags && match.flags.length) {
+      const hp = match.flags[0];
+      ax = hp.x + (Math.random() - 0.5) * 10; ay = hp.y + (Math.random() - 0.5) * 10;
+    } else if (config.mode === 'dom' && match.flags && match.flags.length) {
+      const fl = match.flags[(Math.random() * match.flags.length) | 0];
+      ax = fl.x + (Math.random() - 0.5) * 9; ay = fl.y + (Math.random() - 0.5) * 9;
+    } else if (config.mode === 'ffa' || config.mode === 'laststand') {
+      const sp = map.spawns[(Math.random() * map.spawns.length) | 0];
+      ax = sp[0]; ay = sp[1];
+    } else {
+      const base = b.team === 'blue' ? map.blueBase : map.redBase;
+      ax = base.x + (Math.random() - 0.5) * 18; ay = base.y + (Math.random() - 0.5) * 18;
+    }
+    const [cx, cy] = findCoverSpotNear(ax, ay, 10);
+    b.zoneX = cx; b.zoneY = cy; b.coverX = cx; b.coverY = cy;
+    b.zoneR = b.archetype === 'hider' ? 8.5 : 10.0;
+    b.zoneHpIdx = match.hpIdx || 0;
+  }
+
+  function spawnBot(team, pos, name, role = 'atk', archetype = null) {
     const dw = WEAPONS[config.loadout];
     const skill = AI_SKILL[config.diff] || AI_SKILL.regular;
     bots.push({
@@ -1987,12 +2153,25 @@
       carryingFlag: false,
       following: false,
       role: team === 'solo' ? 'atk' : role,
+      archetype: archetype || (role === 'def' ? (Math.random() < 0.45 ? 'hider' : 'def') : 'atk'),
+      crouching: false,
+      zoneX: pos[0], zoneY: pos[1], zoneR: 9.5, coverX: pos[0], coverY: pos[1], zoneHpIdx: 0,
+      sniperGoal: null, mantling: false, mantleTimer: 0, mantleDur: 0.55,
+      sniperAmmo: WEAPONS[5].mag, pistolAmmo: WEAPONS[6].mag,
       unstuckDir: Math.random() < 0.5 ? 1 : -1,
       unstuckTimer: 0,
       guardAngle: Math.random() * Math.PI * 2,
       lastSeenX: null, lastSeenY: null, lastSeenTimer: 0,
       wp: null, wpT: 0
     });
+    const nb = bots[bots.length - 1];
+    if (nb.archetype === 'sniper') {
+      nb.weapon = WEAPONS[5]; nb.ammo = WEAPONS[5].mag; nb.role = 'def';
+      nb.sniperGoal = findNearestRoofSpot(nb.x, nb.y, team === 'solo' ? null : team);
+    } else if (nb.archetype === 'def' || nb.archetype === 'hider') {
+      nb.role = 'def';
+      assignBotPersonalZone(nb);
+    }
   }
 
   // --- Match Setup ---
@@ -2016,7 +2195,7 @@
     const sp = spawnArr[spIdx];
     player.x = sp[0]; player.y = sp[1]; player.z = heightAt(sp[0], sp[1]);
     player.vz = 0; player.vx = 0; player.vy = 0; player.grounded = true;
-    player.crouching = false; player.crouchAmt = 0; player.sliding = false; player.mantling = false;
+    player.crouching = false; player.crouchAmt = 0; player.sliding = false; player.mantling = false; player.climbingLadder = false; player.ladderData = null; nearbyLadder = null;
     const _mc = map.grid.length / 2; player.angle = (roofAt(sp[0], sp[1]) > 0) ? -Math.PI / 2 : Math.atan2(_mc - sp[1], _mc - sp[0]); player.pitch = 0;
     player.hp = DEFAULT_HP; player.maxHp = DEFAULT_HP; player.armor = 0;
     player.weaponIdx = config.loadout;
@@ -2033,11 +2212,11 @@
     match.blueFlag = { x: map.blueBase.x, y: map.blueBase.y, homeX: map.blueBase.x, homeY: map.blueBase.y, carrier: null, team: 'blue' };
     match.redFlag  = { x: map.redBase.x,  y: map.redBase.y,  homeX: map.redBase.x,  homeY: map.redBase.y,  carrier: null, team: 'red' };
     match.domBlue = 0; match.domRed = 0; match.domTick = 0;
-    match.hpIdx = 0; match.hpTimer = 25;
+    match.hpIdx = 0; match.hpTimer = 40;
     match.tdmBlue = 0; match.tdmRed = 0;
     match.respawnQueue = [];
     match.flags = map.flags.map(f => ({ id: f.id, x: f.x, y: f.y, owner: 'neutral', progress: 0 }));
-    match.wave = 1; match.airstrikeTimer = 0;
+    match.wave = 1; match.lives = 3; match.airstrikeTimer = 0;
     match.startCountdown = (config.mode === 'ffa' || config.mode === 'laststand') ? 10.0 : 0;
     match.lastCountdownSec = Math.ceil(match.startCountdown);
     if (match.startCountdown > 0) showBanner('SOLOS IN 10', 1.15);
@@ -2050,57 +2229,62 @@
     const blueHumans = isOnlineMatch ? onlineAssign.blueCount : 1;
     const redHumans = isOnlineMatch ? onlineAssign.redCount : 0;
     const maxPerTeamOnline = 5;
+    const pickArch = (i, total) => {
+      if (i === total - 1 && total >= 2) return 'sniper';
+      if (i === total - 2 && total >= 3) return 'hider';
+      if (i === total - 3 && total >= 4) return 'def';
+      return Math.random() < 0.22 ? (Math.random() < 0.5 ? 'hider' : 'def') : 'atk';
+    };
+    const spawnTeam = (team, count, offset, spawns) => {
+      for (let i = 0; i < count; i++) {
+        const arch = pickArch(i, count);
+        spawnBot(team, spawns[(offset + i) % spawns.length], botNameForTeam(team, i), arch === 'atk' ? 'atk' : 'def', arch);
+      }
+    };
     if (config.mode === 'ctf') {
       const teamSz = 5;
-      const bBots = Math.max(0, teamSz - blueHumans);
-      const rBots = Math.max(0, teamSz - redHumans);
-      for (let i = 0; i < bBots; i++) spawnBot('blue', map.spawnsBlue[(blueHumans + i) % map.spawnsBlue.length], botNameForTeam('blue', i), i < 2 ? 'atk' : 'def');
-      for (let i = 0; i < rBots; i++) spawnBot('red', map.spawnsRed[(redHumans + i) % map.spawnsRed.length], botNameForTeam('red', i), i < 3 ? 'atk' : 'def');
-      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'CTF'; $('lbl-p2').textContent = 'RED';
-      showBanner(isOnlineMatch ? `ONLINE CTF 5v5 • ${onlineAssign.otherHumans} ONLINE PLAYER${onlineAssign.otherHumans===1?'':'S'} WITH YOU` : 'CAPTURE THE FLAG 5v5 — FULL ALLIED SQUAD');
+      spawnTeam('blue', Math.max(0, teamSz - blueHumans), blueHumans, map.spawnsBlue);
+      spawnTeam('red', Math.max(0, teamSz - redHumans), redHumans, map.spawnsRed);
+      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'CTF 7'; $('lbl-p2').textContent = 'RED';
+      showBanner(isOnlineMatch ? `ONLINE CTF 5v5 • FIRST TO 7 • ${onlineAssign.otherHumans} ONLINE PLAYER${onlineAssign.otherHumans===1?'':'S'}` : 'CAPTURE THE FLAG 5v5 — FIRST TO 7');
     } else if (config.mode === 'tdm') {
       const teamSz = isOnlineMatch ? maxPerTeamOnline : 6;
-      const bBots = Math.max(0, teamSz - blueHumans);
-      const rBots = Math.max(0, teamSz - redHumans);
-      for (let i = 0; i < bBots; i++) spawnBot('blue', map.spawnsBlue[(blueHumans + i) % map.spawnsBlue.length], botNameForTeam('blue', i), i < 3 ? 'atk' : 'def');
-      for (let i = 0; i < rBots; i++) spawnBot('red', map.spawnsRed[(redHumans + i) % map.spawnsRed.length], botNameForTeam('red', i), i < 4 ? 'atk' : 'def');
-      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'ELIM'; $('lbl-p2').textContent = 'RED';
-      showBanner(isOnlineMatch ? `ONLINE TDM 5v5 • RESPAWNS ON • FIRST TO 25` : 'TEAM DEATHMATCH 6v6 — RESPAWNS ON • FIRST TO 25');
+      spawnTeam('blue', Math.max(0, teamSz - blueHumans), blueHumans, map.spawnsBlue);
+      spawnTeam('red', Math.max(0, teamSz - redHumans), redHumans, map.spawnsRed);
+      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'TDM 60'; $('lbl-p2').textContent = 'RED';
+      showBanner(isOnlineMatch ? `ONLINE TDM 5v5 • RESPAWNS ON • FIRST TO 60` : 'TEAM DEATHMATCH 6v6 — RESPAWNS ON • FIRST TO 60');
     } else if (config.mode === 'elim') {
       const teamSz = 5;
-      const bBots = Math.max(0, teamSz - blueHumans);
-      const rBots = Math.max(0, teamSz - redHumans);
-      for (let i = 0; i < bBots; i++) spawnBot('blue', map.spawnsBlue[(blueHumans + i) % map.spawnsBlue.length], botNameForTeam('blue', i), i < 3 ? 'atk' : 'def');
-      for (let i = 0; i < rBots; i++) spawnBot('red', map.spawnsRed[(redHumans + i) % map.spawnsRed.length], botNameForTeam('red', i), i < 3 ? 'atk' : 'def');
+      spawnTeam('blue', Math.max(0, teamSz - blueHumans), blueHumans, map.spawnsBlue);
+      spawnTeam('red', Math.max(0, teamSz - redHumans), redHumans, map.spawnsRed);
       $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'NO RESP'; $('lbl-p2').textContent = 'RED';
       showBanner('SEARCH & ELIM 5v5 — NO RESPAWNS (FAIR)');
     } else if (config.mode === 'hardpoint') {
       const teamSz = 5;
-      const bBots = Math.max(0, teamSz - blueHumans);
-      const rBots = Math.max(0, teamSz - redHumans);
-      for (let i = 0; i < bBots; i++) spawnBot('blue', map.spawnsBlue[(blueHumans + i) % map.spawnsBlue.length], botNameForTeam('blue', i), i < 3 ? 'atk' : 'def');
-      for (let i = 0; i < rBots; i++) spawnBot('red', map.spawnsRed[(redHumans + i) % map.spawnsRed.length], botNameForTeam('red', i), i < 3 ? 'atk' : 'def');
       match.flags = [ { id: 'HP', x: map.flags[0].x, y: map.flags[0].y, owner: 'neutral', progress: 0 } ];
-      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'HP 100'; $('lbl-p2').textContent = 'RED';
-      showBanner('HARDPOINT 5v5 — RESPAWNS ON • ROTATES EVERY 25s');
+      spawnTeam('blue', Math.max(0, teamSz - blueHumans), blueHumans, map.spawnsBlue);
+      spawnTeam('red', Math.max(0, teamSz - redHumans), redHumans, map.spawnsRed);
+      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'HP 250'; $('lbl-p2').textContent = 'RED';
+      showBanner('HARDPOINT 5v5 — FIRST TO 250 • ROTATES EVERY 40s');
     } else if (config.mode === 'ffa' || config.mode === 'laststand') {
       const totalHumans = isOnlineMatch ? onlineAssign.totalHumans : 1;
       const soloBots = Math.max(0, 12 - totalHumans);
-      for (let i = 0; i < soloBots; i++) spawnBot('solo', map.spawns[(totalHumans + i) % map.spawns.length], BOT_NAMES_SOLO[i % BOT_NAMES_SOLO.length], 'atk');
+      for (let i = 0; i < soloBots; i++) {
+        const arch = i < 2 ? 'sniper' : (i < 4 ? 'hider' : (i < 6 ? 'def' : 'atk'));
+        spawnBot('solo', map.spawns[(totalHumans + i) % map.spawns.length], BOT_NAMES_SOLO[i % BOT_NAMES_SOLO.length], arch === 'atk' ? 'atk' : 'def', arch);
+      }
       $('lbl-p1').textContent = 'KILLS'; $('lbl-mid').textContent = config.mode==='laststand' ? 'LAST' : 'ALIVE'; $('lbl-p2').textContent = 'LEFT';
-      showBanner(config.mode==='laststand' ? 'LAST STAND — NO RESPAWNS • LAST ALIVE WINS' : 'SOLOS FREE-FOR-ALL — RESPAWNS ON • FIRST TO 20');
+      showBanner(config.mode==='laststand' ? 'LAST STAND — NO RESPAWNS • LAST ALIVE WINS' : 'SOLOS FREE-FOR-ALL — RESPAWNS ON • FIRST TO 45');
     } else if (config.mode === 'dom') {
       const teamSz = 5;
-      const bBots = Math.max(0, teamSz - blueHumans);
-      const rBots = Math.max(0, teamSz - redHumans);
-      for (let i = 0; i < bBots; i++) spawnBot('blue', map.spawnsBlue[(blueHumans + i) % map.spawnsBlue.length], botNameForTeam('blue', i), i < 2 ? 'atk' : 'def');
-      for (let i = 0; i < rBots; i++) spawnBot('red', map.spawnsRed[(redHumans + i) % map.spawnsRed.length], botNameForTeam('red', i), i < 3 ? 'atk' : 'def');
-      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'DOM'; $('lbl-p2').textContent = 'RED';
-      showBanner(isOnlineMatch ? `ONLINE DOM 5v5 • ${onlineAssign.otherHumans} ONLINE PLAYER${onlineAssign.otherHumans===1?'':'S'} WITH YOU` : 'DOMINATION 5v5 — HOLD A / B / C');
+      spawnTeam('blue', Math.max(0, teamSz - blueHumans), blueHumans, map.spawnsBlue);
+      spawnTeam('red', Math.max(0, teamSz - redHumans), redHumans, map.spawnsRed);
+      $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'DOM 250'; $('lbl-p2').textContent = 'RED';
+      showBanner(isOnlineMatch ? `ONLINE DOM 5v5 • FIRST TO 250` : 'DOMINATION 5v5 — FIRST TO 250 • HOLD A / B / C');
     } else {
-      for (let i = 0; i < 6; i++) spawnBot('red', map.spawnsRed[i % map.spawnsRed.length], botNameForTeam('red', i));
-      $('lbl-p1').textContent = 'KILLS'; $('lbl-mid').textContent = 'WAVE'; $('lbl-p2').textContent = 'LEFT';
-      showBanner('WAVE 1 — CLEAR ALL 6 HOSTILES');
+      spawnTeam('red', 6, 0, map.spawnsRed);
+      $('lbl-p1').textContent = 'KILLS'; $('lbl-mid').textContent = 'WAVE 1/6'; $('lbl-p2').textContent = 'LEFT';
+      showBanner('WAVE 1 / 6 • 3 LIVES — CLEAR ALL 6 HOSTILES');
     }
 
     buildWeaponSlots(); updateMirrorLabels(); updateHUD();
@@ -2239,7 +2423,7 @@
 
   // --- Player Actions: Double-Tap Climb ON TOP, Jump, Duck, Slide ---
   function tryJumpOrMantle() {
-    if (state !== 'playing' || player.mantling) return;
+    if (state !== 'playing' || player.mantling || player.climbingLadder) return;
     const now = performance.now();
     const dbl = (now - lastJumpTapTime) <= 360;
     lastJumpTapTime = now;
@@ -2261,7 +2445,7 @@
     AudioFX.init(); rumble(0.18, 0.25, 50);
   }
   function toggleCrouchOrSlide() {
-    if (state !== 'playing' || player.mantling) return;
+    if (state !== 'playing' || player.mantling || player.climbingLadder) return;
     if (player.sprinting && player.grounded && !player.sliding) {
       player.sliding = true; player.slideTimer = 0.56;
       player.slideDirX = Math.cos(player.angle); player.slideDirY = Math.sin(player.angle);
@@ -2329,7 +2513,7 @@
 
   function fireWeapon() {
     if (match.startCountdown > 0) { showToast(`WEAPONS HOT IN ${Math.ceil(match.startCountdown)}s`, 0.6); return; }
-    if (state !== 'playing' || player.reloading || player.fireCd > 0 || player.mantling) return;
+    if (state !== 'playing' || player.reloading || player.fireCd > 0 || player.mantling || player.climbingLadder) return;
     const w = WEAPONS[player.weaponIdx];
     if (player.ammo[player.weaponIdx] <= 0) { AudioFX.emptyClick(); if (DualSense.isPaired) DualSense.setWeaponTriggers(w, true); if (player.reserve[player.weaponIdx] > 0) startReload(); else player.firing = false; return; }
     if (!devTest.infAmmo) player.ammo[player.weaponIdx]--;
@@ -2408,7 +2592,7 @@
 
     // Queue bot respawn in all respawn modes (CTF, TDM, DOM, FFA)
     if (config.mode !== 'waves' && config.mode !== 'elim' && config.mode !== 'laststand' && match.respawnQueue) {
-      match.respawnQueue.push({ team: b.team, name: b.name, role: b.role || 'atk', timer: 3.5 });
+      match.respawnQueue.push({ team: b.team, name: b.name, role: b.role || 'atk', archetype: b.archetype || null, timer: 4.5 });
     }
     if (config.mode === 'tdm') {
       const scoredKey = b.team === 'red' ? 'tdmBlue' : (b.team === 'blue' ? 'tdmRed' : null);
@@ -2456,24 +2640,27 @@
     } else if (config.mode === 'elim') {
       if (hostiles === 0) { slowMoTimer = 1.0; pendingWinReason = 'Your team wiped out all enemy operators!'; showMedal('FINAL KILL', 'TEAM VICTORY'); }
     } else if (config.mode === 'ffa') {
-      if (player.kills >= 20) { slowMoTimer = 1.0; pendingWinReason = 'You reached 20 eliminations in Solos!'; showMedal('VICTORY ROYALE', '20 KILLS REACHED'); }
+      if (player.kills >= 45) { slowMoTimer = 1.0; pendingWinReason = 'You reached 45 eliminations in Solos!'; showMedal('VICTORY ROYALE', '45 KILLS REACHED'); }
     } else if (config.mode === 'tdm') {
       const bScore = match.tdmBlue || 0, rScore = match.tdmRed || 0;
-      const myWin = (myTeamWC === 'blue' && bScore >= 25) || (myTeamWC === 'red' && rScore >= 25);
-      const eneWin = (myTeamWC === 'blue' && rScore >= 25) || (myTeamWC === 'red' && bScore >= 25);
+      const myWin = (myTeamWC === 'blue' && bScore >= 60) || (myTeamWC === 'red' && rScore >= 60);
+      const eneWin = (myTeamWC === 'blue' && rScore >= 60) || (myTeamWC === 'red' && bScore >= 60);
       if (myWin) { slowMoTimer = 1.0; pendingWinReason = `Your team won TDM (${bScore} - ${rScore})!`; showMedal('VICTORY', 'SCORE LIMIT REACHED'); }
       else if (eneWin) { endMatch(false, `Enemy team won TDM (${bScore} - ${rScore}).`); }
-    } else if (config.mode === 'ctf' || config.mode === 'dom') {
-      // Respawns enabled — CTF ends at 3 caps and DOM ends at 100 pts (checked in update loop)
+    } else if (config.mode === 'ctf' || config.mode === 'dom' || config.mode === 'hardpoint') {
+      // Respawns enabled — CTF ends at 7 caps; DOM & Hardpoint end at 250 pts (checked in update loop)
     } else if (config.mode === 'waves') {
       if (hostiles === 0) {
-        if (match.wave >= 3) { slowMoTimer = 1.0; pendingWinReason = 'All 3 waves of clone hostiles cleared!'; showMedal('VICTORY', 'WAVES CLEARED'); }
+        if (match.wave >= 6) { slowMoTimer = 1.0; pendingWinReason = 'All 6 waves of clone hostiles cleared!'; showMedal('VICTORY', '6 WAVES CLEARED'); }
         else {
           match.wave++;
           const c = 5 + match.wave * 2;
-          for (let i = 0; i < c; i++) spawnBot('red', map.spawnsRed[i % map.spawnsRed.length], botNameForTeam('red', i), i % 3 === 0 ? 'def' : 'atk');
-          player.hp = Math.min(DEFAULT_HP, player.hp + 80); player.grenades = Math.min(4, player.grenades + 1);
-          showBanner(`WAVE ${match.wave} — ${c} HOSTILES`, 2.5); AudioFX.ping();
+          for (let i = 0; i < c; i++) {
+            const arch = i === 0 ? 'sniper' : (i % 4 === 1 ? 'hider' : (i % 3 === 0 ? 'def' : 'atk'));
+            spawnBot('red', map.spawnsRed[i % map.spawnsRed.length], botNameForTeam('red', i), arch === 'atk' || arch === 'sniper' ? 'atk' : 'def', arch);
+          }
+          player.hp = Math.min(DEFAULT_HP, player.hp + 100); player.grenades = Math.min(4, player.grenades + 1);
+          showBanner(`WAVE ${match.wave} / 6 — ${c} HOSTILES`, 2.5); AudioFX.ping();
         }
       }
     }
@@ -2498,6 +2685,10 @@
     if (player.hp <= 0) {
       player.deaths++; player.streak = 0; dropFlagsHeldBy(player);
       if (config.mode === 'elim' || config.mode === 'laststand') { endMatch(false, `Eliminated (${config.mode === 'laststand' ? 'Last Stand' : 'Search & Elim'} — no respawns).`); return; }
+      if (config.mode === 'waves') {
+        match.lives = Math.max(0, (match.lives != null ? match.lives : 3) - 1);
+        if (match.lives <= 0) { endMatch(false, `Out of lives in Wave Ops (reached Wave ${match.wave} / 6). Restart to try again.`); return; }
+      }
       if (config.mode === 'tdm') {
         if ((player.team || 'blue') === 'blue') match.tdmRed = (match.tdmRed || 0) + 1;
         else match.tdmBlue = (match.tdmBlue || 0) + 1;
@@ -2505,10 +2696,10 @@
       }
       const spArr = config.mode === 'ffa' ? map.spawns : (player.team === 'red' ? map.spawnsRed : map.spawnsBlue);
       const sp = spArr[(Math.random() * spArr.length) | 0];
-      player.x = sp[0]; player.y = sp[1]; player.z = heightAt(sp[0], sp[1]); player.hp = DEFAULT_HP; player.spawnShield = 1.5;
+      player.climbingLadder = false; player.ladderData = null; player.mantling = false; player.x = sp[0]; player.y = sp[1]; player.z = heightAt(sp[0], sp[1]); player.hp = DEFAULT_HP; player.spawnShield = 1.5;
       player.ammo = WEAPONS.map(w => w.mag); player.reloading = false; player.reloadTimer = 0; player.firing = false; player.lastHitTime = performance.now();
       flashOv.style.opacity = '0.7'; setTimeout(()=>{flashOv.style.opacity='0';},120);
-      showBanner('REDEPLOYED AT HQ', 1.4);
+      showBanner(config.mode === 'waves' ? `LIVES LEFT: ${match.lives} / 3` : 'REDEPLOYED AT HQ', 1.6);
     }
     updateHUD();
   }
@@ -2595,8 +2786,32 @@
       player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - padLook.y * 2.15 * config.sens * dt));
     }
 
-    // Mantle ON TOP / Slide / Gravity & Inertia Move
-    if (player.mantling) {
+    // Ladder Climbing / Mantle ON TOP / Slide / Gravity & Inertia Move
+    if (player.climbingLadder && player.ladderData) {
+      player.ladderProgress += dt;
+      const t = Math.min(1, player.ladderProgress / player.ladderDur);
+      const ease = t < 0.8 ? (t / 0.8) : 1;
+      const topSlide = t > 0.72 ? (t - 0.72) / 0.28 : 0;
+      const ld = player.ladderData;
+      if (player.ladderDir === 'down') {
+        player.x = player.ladderStartX + (player.ladderEndX - player.ladderStartX) * t;
+        player.y = player.ladderStartY + (player.ladderEndY - player.ladderStartY) * t;
+        player.z = player.ladderStartZ + (player.ladderEndZ - player.ladderStartZ) * ease;
+      } else {
+        player.x = player.ladderStartX + (ld.wallX - player.ladderStartX) * Math.min(1, t * 4) + (player.ladderEndX - ld.wallX) * topSlide;
+        player.y = player.ladderStartY + (ld.wallY - player.ladderStartY) * Math.min(1, t * 4) + (player.ladderEndY - ld.wallY) * topSlide;
+        player.z = player.ladderStartZ + (player.ladderEndZ - player.ladderStartZ) * ease;
+      }
+      if (Math.floor(player.ladderProgress * 7) !== Math.floor((player.ladderProgress - dt) * 7)) {
+        AudioFX.footstep(true, true);
+      }
+      if (t >= 1) {
+        player.climbingLadder = false;
+        player.x = player.ladderEndX; player.y = player.ladderEndY; player.z = player.ladderEndZ;
+        player.ladderData = null; player.vz = 0; player.grounded = true;
+        rumble(0.28, 0.24, 70);
+      }
+    } else if (player.mantling) {
       player.mantleTimer += dt;
       const t = Math.min(1, player.mantleTimer / player.mantleDur), ease = 1 - Math.pow(1 - t, 3);
       player.x = player.mantleStartX + (player.mantleEndX - player.mantleStartX) * ease;
@@ -2636,9 +2851,13 @@
     }
 
     player.crouchAmt += ((player.crouching?1:0)-player.crouchAmt)*Math.min(1,dt*13);
-    canMantleTarget = player.mantling ? null : findMantleTarget();
-    contextPrompt.classList.toggle('show', Boolean(canMantleTarget));
-    if (canMantleTarget) contextPrompt.textContent = `DOUBLE-TAP [✕ / SPACE] CLIMB ONTO (${canMantleTarget.z.toFixed(1)}m)`;
+    nearbyLadder = (player.climbingLadder || player.mantling) ? null : findNearbyLadder();
+    canMantleTarget = (player.climbingLadder || player.mantling) ? null : findMantleTarget();
+    contextPrompt.classList.toggle('show', Boolean(nearbyLadder || canMantleTarget));
+    if (nearbyLadder) contextPrompt.textContent = nearbyLadder.dir === 'down'
+      ? `[□ / E] CLIMB DOWN LADDER`
+      : `[□ / E] CLIMB TOWER LADDER (${nearbyLadder.topZ.toFixed(1)}m)`;
+    else if (canMantleTarget) contextPrompt.textContent = `DOUBLE-TAP [✕ / SPACE] CLIMB ONTO (${canMantleTarget.z.toFixed(1)}m)`;
 
     // --- Capture the Flag Logic ---
     if (config.mode === 'ctf') {
@@ -2672,8 +2891,8 @@
       if (eneFlag.carrier === player && Math.hypot(player.x - ownFlag.homeX, player.y - ownFlag.homeY) < 1.6) {
         bumpCtfScore(ownScoreKey);
         player.carryingFlag = false; eneFlag.carrier = null; eneFlag.x = eneFlag.homeX; eneFlag.y = eneFlag.homeY;
-        player.score += 300; showMedal('FLAG CAPTURED!', `${ownName} ${match[ownScoreKey]} / 3`); AudioFX.medal();
-        if (match[ownScoreKey] >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+        player.score += 300; showMedal('FLAG CAPTURED!', `${ownName} ${match[ownScoreKey]} / 7`); AudioFX.medal();
+        if (match[ownScoreKey] >= 7) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 7 enemy flags!'; }
       }
       // Bots interact with flags: Grab, Return Dropped Own Flag, and Score Captures!
       for (const b of bots) {
@@ -2689,11 +2908,11 @@
           if (rf.carrier === b && Math.hypot(b.x - bf.homeX, b.y - bf.homeY) < 1.9) {
             bumpCtfScore('ctfBlue'); b.carryingFlag = false; rf.carrier = null; rf.x = rf.homeX; rf.y = rf.homeY;
             if (myT === 'blue') {
-              showMedal('ALLY CAPTURED!', `BLUE ${match.ctfBlue} / 3`); AudioFX.medal();
-              if (match.ctfBlue >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+              showMedal('ALLY CAPTURED!', `BLUE ${match.ctfBlue} / 7`); AudioFX.medal();
+              if (match.ctfBlue >= 7) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 7 enemy flags!'; }
             } else {
-              showMedal('ENEMY SCORED!', `BLUE ${match.ctfBlue} / 3`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
-              if (match.ctfBlue >= 3) { endMatch(false, 'Enemy team captured 3 flags.'); return; }
+              showMedal('ENEMY SCORED!', `BLUE ${match.ctfBlue} / 7`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
+              if (match.ctfBlue >= 7) { endMatch(false, 'Enemy team captured 7 flags.'); return; }
             }
           }
         } else if (b.team === 'red') {
@@ -2708,11 +2927,11 @@
           if (bf.carrier === b && Math.hypot(b.x - rf.homeX, b.y - rf.homeY) < 1.9) {
             bumpCtfScore('ctfRed'); b.carryingFlag = false; bf.carrier = null; bf.x = bf.homeX; bf.y = bf.homeY;
             if (myT === 'red') {
-              showMedal('ALLY CAPTURED!', `RED ${match.ctfRed} / 3`); AudioFX.medal();
-              if (match.ctfRed >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+              showMedal('ALLY CAPTURED!', `RED ${match.ctfRed} / 7`); AudioFX.medal();
+              if (match.ctfRed >= 7) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 7 enemy flags!'; }
             } else {
-              showMedal('ENEMY SCORED!', `RED ${match.ctfRed} / 3`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
-              if (match.ctfRed >= 3) { endMatch(false, 'Enemy team captured 3 flags.'); return; }
+              showMedal('ENEMY SCORED!', `RED ${match.ctfRed} / 7`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
+              if (match.ctfRed >= 7) { endMatch(false, 'Enemy team captured 7 flags.'); return; }
             }
           }
         }
@@ -2730,7 +2949,7 @@
     if (config.mode === 'hardpoint' && match.flags.length) {
       match.hpTimer -= dt;
       if (match.hpTimer <= 0) {
-        match.hpTimer = 25;
+        match.hpTimer = 40;
         match.hpIdx = (match.hpIdx + 1) % map.flags.length;
         const np = map.flags[match.hpIdx];
         match.flags[0] = { id: 'HP', x: np.x, y: np.y, owner: 'neutral', progress: 0 };
@@ -2762,13 +2981,13 @@
       if (match.domTick >= 1.5) {
         match.domTick = 0;
         if (!onlineState.enabled || isMatchHost()) {
-          match.domBlue += match.flags.filter(f=>f.owner==='player').length * 2;
-          match.domRed  += match.flags.filter(f=>f.owner==='enemy').length * 2;
+          match.domBlue += match.flags.filter(f=>f.owner==='player').length * 1;
+          match.domRed  += match.flags.filter(f=>f.owner==='enemy').length * 1;
           if (onlineState.enabled) broadcastScores();
         }
         const _myTD = player.team || 'blue';
-        if ((_myTD === 'blue' && match.domBlue >= 100) || (_myTD === 'red' && match.domRed >= 100)) { endMatch(true, 'Your team dominated the compound to 100.'); return; }
-        if ((_myTD === 'blue' && match.domRed >= 100) || (_myTD === 'red' && match.domBlue >= 100)) { endMatch(false, 'Enemy team dominated to 100.'); return; }
+        if ((_myTD === 'blue' && match.domBlue >= 250) || (_myTD === 'red' && match.domRed >= 250)) { endMatch(true, 'Your team dominated the compound to 250.'); return; }
+        if ((_myTD === 'blue' && match.domRed >= 250) || (_myTD === 'red' && match.domBlue >= 250)) { endMatch(false, 'Enemy team dominated to 250.'); return; }
         updateHUD();
       }
     } else $('cap-bar-wrap').classList.remove('show');
@@ -2815,7 +3034,7 @@
         if (rq.timer <= 0) {
           const spPool = rq.team === 'solo' ? map.spawns : (rq.team === 'red' ? map.spawnsRed : map.spawnsBlue);
           const pos = spPool[(Math.random() * spPool.length) | 0];
-          spawnBot(rq.team, pos, rq.name, rq.role);
+          spawnBot(rq.team, pos, rq.name, rq.role, rq.archetype);
           match.respawnQueue.splice(ri, 1);
         }
       }
@@ -2826,7 +3045,7 @@
     for (let bi = bots.length - 1; bi >= 0; bi--) {
       const b = bots[bi]; if (!b) continue;
       if (!canStepAt(b.x, b.y, b.z, 0.2)) { const op = nearestOpenCell(b.x, b.y, b.z); b.x = op[0]; b.y = op[1]; }
-      b.z = heightAt(b.x, b.y);
+      if (!b.mantling && !(b.archetype === 'sniper' && b.sniperGoal && b.z >= b.sniperGoal.z - 0.35 && Math.hypot(b.x - b.sniperGoal.x, b.y - b.sniperGoal.y) < 1.35)) b.z = supportAt(b.x, b.y, b.z);
       if (b.team === (player.team || 'blue')) {
         const apx = b.x - player.x, apy = b.y - player.y, apd = Math.hypot(apx, apy);
         if (apd > 0.01 && apd < 2.2) {
@@ -2847,16 +3066,33 @@
         return other.team !== b.team;
       };
       // Determine defensive anchor (own base flag or defended zone) so DEF bots HOLD their ground smartly!
-      const defAnchor = (b.role === 'def' && config.mode !== 'ffa')
-        ? (config.mode === 'ctf'
-            ? (b.team === 'blue' ? { x: match.blueFlag.homeX, y: match.blueFlag.homeY } : { x: match.redFlag.homeX, y: match.redFlag.homeY })
-            : ((config.mode === 'dom' || config.mode === 'hardpoint')
-                ? (match.flags.find(f => (b.team==='blue' ? f.owner==='player' : f.owner==='enemy')) || (b.team==='blue' ? map.blueBase : map.redBase))
-                : (b.team === 'blue' ? map.blueBase : map.redBase)))
+      // Refresh personal cover zone when Hardpoint rotates
+      if (config.mode === 'hardpoint' && (b.archetype === 'def' || b.archetype === 'hider') && b.zoneHpIdx !== (match.hpIdx || 0)) {
+        assignBotPersonalZone(b);
+      }
+      // Roof sniper mantle animation update
+      if (b.mantling && b.sniperGoal) {
+        b.mantleTimer += dt;
+        const mt = Math.min(1, b.mantleTimer / b.mantleDur);
+        const me = 1 - Math.pow(1 - mt, 3);
+        b.x = b.mantleStartX + (b.sniperGoal.x - b.mantleStartX) * me;
+        b.y = b.mantleStartY + (b.sniperGoal.y - b.mantleStartY) * me;
+        b.z = b.mantleStartZ + (b.sniperGoal.z - b.mantleStartZ) * me;
+        if (mt >= 1) {
+          b.mantling = false; b.x = b.sniperGoal.x; b.y = b.sniperGoal.y; b.z = b.sniperGoal.z;
+          b.crouching = true;
+        }
+        continue;
+      }
+      const isPersonalDef = (b.archetype === 'def' || b.archetype === 'hider');
+      const defAnchor = isPersonalDef
+        ? { x: b.zoneX, y: b.zoneY, r: b.zoneR || 9.5 }
+        : (b.role === 'def' && config.mode !== 'ffa' && b.archetype !== 'sniper')
+        ? { x: (b.team === 'blue' ? map.blueBase.x : map.redBase.x), y: (b.team === 'blue' ? map.blueBase.y : map.redBase.y), r: 12.5 }
         : null;
       const canDefEngage = (cand) => {
-        if (!defAnchor || cand.carryingFlag) return true;
-        return Math.hypot(cand.x - defAnchor.x, cand.y - defAnchor.y) < 12.5;
+        if (!defAnchor || cand.carryingFlag || b.archetype === 'sniper') return true;
+        return Math.hypot(cand.x - defAnchor.x, cand.y - defAnchor.y) < defAnchor.r;
       };
       if (b.team !== (player.team || 'blue')) {
         const pd = Math.hypot(player.x - b.x, player.y - b.y);
@@ -2891,6 +3127,18 @@
         }
       };
 
+      // Sniper auto-switches between L96A1 (far) and G18 pistol (close <= 9.5m)
+      if (b.archetype === 'sniper') {
+        const wantPistol = target && Math.hypot(target.x - b.x, target.y - b.y) <= 9.5;
+        const curIsPistol = b.weapon && b.weapon.id === 'g18';
+        if (wantPistol && !curIsPistol) {
+          b.sniperAmmo = b.ammo; b.weapon = WEAPONS[6]; b.ammo = b.pistolAmmo != null ? b.pistolAmmo : WEAPONS[6].mag;
+          b.reloading = false; b.fireCd = Math.min(b.fireCd, 0.2);
+        } else if (!wantPistol && curIsPistol) {
+          b.pistolAmmo = b.ammo; b.weapon = WEAPONS[5]; b.ammo = b.sniperAmmo != null ? b.sniperAmmo : WEAPONS[5].mag;
+          b.reloading = false; b.fireCd = Math.min(b.fireCd, 0.35);
+        }
+      }
       if (target) { b.lastSeenX = target.x; b.lastSeenY = target.y; b.lastSeenTimer = 4.5; }
       else if (b.lastSeenTimer > 0) b.lastSeenTimer -= dt;
 
@@ -2908,28 +3156,38 @@
         const dx = target.x - b.x, dy = target.y - b.y, dist = Math.hypot(dx, dy) || 1;
         const nx = dx / dist, ny = dy / dist;
         if (!isFlagCarrier) {
-          let mx = -ny * b.strafeDir * (b.role === 'atk' ? 0.85 : 0.65);
-          let my = nx * b.strafeDir * (b.role === 'atk' ? 0.85 : 0.65);
-          if (b.role === 'atk') {
-            const push = (target.carryingFlag || target.hp < DEFAULT_HP * 0.5) ? 1.15 : (dist > 4.2 ? 0.9 : 0.25);
-            mx += nx * push; my += ny * push;
+          if (b.archetype === 'sniper' && b.sniperGoal && b.z >= b.sniperGoal.z - 0.3) {
+            // Hold roof perch & crouch while sniping / defending with pistol!
+            b.crouching = true;
+          } else if (b.archetype === 'hider') {
+            // Hider holds cover spot tightly and stays crouched!
+            b.crouching = true;
+            const cDist = Math.hypot(b.coverX - b.x, b.coverY - b.y);
+            if (cDist > 1.2) moveSmartToward(b.coverX, b.coverY, b.speed * 0.85);
           } else {
-            // INTELLIGENT DEFENSIVE: hold anchor leash, retreat below 50 HP, never get baited across mid!
-            const ax = defAnchor ? defAnchor.x : (b.team === 'blue' ? map.blueBase.x : map.redBase.x);
-            const ay = defAnchor ? defAnchor.y : (b.team === 'blue' ? map.blueBase.y : map.redBase.y);
-            const aDist = Math.hypot(ax - b.x, ay - b.y);
-            if (b.hp < DEFAULT_HP * 0.5 || aDist > 6.5) {
-              const ad = aDist || 1;
-              mx += ((ax - b.x) / ad) * 1.25; my += ((ay - b.y) / ad) * 1.25;
-            } else if (dist < 6.0) {
-              mx -= nx * 0.85; my -= ny * 0.85;
+            b.crouching = false;
+            let mx = -ny * b.strafeDir * (b.role === 'atk' ? 0.85 : 0.65);
+            let my = nx * b.strafeDir * (b.role === 'atk' ? 0.85 : 0.65);
+            if (b.role === 'atk') {
+              const push = (target.carryingFlag || target.hp < DEFAULT_HP * 0.5) ? 1.15 : (dist > 4.2 ? 0.9 : 0.25);
+              mx += nx * push; my += ny * push;
             } else {
-              // Strafe lightly while holding crossfire angle on the flag!
-              mx *= 0.55; my *= 0.55;
+              // INTELLIGENT DEFENSIVE: hold personal zone leash, retreat below 50% HP, never get baited across map!
+              const ax = defAnchor ? defAnchor.x : (b.team === 'blue' ? map.blueBase.x : map.redBase.x);
+              const ay = defAnchor ? defAnchor.y : (b.team === 'blue' ? map.blueBase.y : map.redBase.y);
+              const aDist = Math.hypot(ax - b.x, ay - b.y);
+              if (b.hp < DEFAULT_HP * 0.5 || aDist > (defAnchor ? defAnchor.r * 0.72 : 6.5)) {
+                const ad = aDist || 1;
+                mx += ((ax - b.x) / ad) * 1.25; my += ((ay - b.y) / ad) * 1.25;
+              } else if (dist < 6.0) {
+                mx -= nx * 0.85; my -= ny * 0.85;
+              } else {
+                mx *= 0.55; my *= 0.55;
+              }
             }
+            const ml = Math.hypot(mx, my) || 1;
+            moveSmartToward(b.x + (mx / ml) * 2.5, b.y + (my / ml) * 2.5, b.speed * (b.role === 'atk' ? 1.06 : 0.92));
           }
-          const ml = Math.hypot(mx, my) || 1;
-          moveSmartToward(b.x + (mx / ml) * 2.5, b.y + (my / ml) * 2.5, b.speed * (b.role === 'atk' ? 1.06 : 0.92));
         }
 
         b.fireCd -= dt;
@@ -2967,6 +3225,43 @@
           moveSmartToward(tx, ty, b.speed * catchUp);
         }
       } else if (!isFlagCarrier) {
+        // Sniper seeks a nearby roof, mantles onto it, and ducks behind edge cover
+        if (b.archetype === 'sniper' && b.sniperGoal) {
+          const onRoof = b.z >= b.sniperGoal.z - 0.3 && Math.hypot(b.x - b.sniperGoal.x, b.y - b.sniperGoal.y) < 1.2;
+          if (onRoof) {
+            b.crouching = true;
+            continue;
+          }
+          const dMount = Math.hypot(b.x - b.sniperGoal.mountX, b.y - b.sniperGoal.mountY);
+          const dTop = Math.hypot(b.x - b.sniperGoal.x, b.y - b.sniperGoal.y);
+          if ((dMount < 1.15 || dTop < 1.55) && !(b.stunTimer > 0)) {
+            b.mantling = true; b.mantleTimer = 0; b.mantleDur = 0.55;
+            b.mantleStartX = b.x; b.mantleStartY = b.y; b.mantleStartZ = b.z;
+            b.crouching = false;
+            continue;
+          }
+          b.crouching = false;
+          moveSmartToward(b.sniperGoal.mountX, b.sniperGoal.mountY, b.speed * 1.02);
+          continue;
+        }
+        // Hiding defensive bot moves to its personal cover spot and ducks silently
+        if (b.archetype === 'hider') {
+          const dCov = Math.hypot(b.coverX - b.x, b.coverY - b.y);
+          if (dCov < 0.9) { b.crouching = true; continue; }
+          b.crouching = false;
+          moveSmartToward(b.coverX, b.coverY, b.speed * 0.9);
+          continue;
+        }
+        // Personal zone defender stays inside its own designated area
+        if (b.archetype === 'def') {
+          b.crouching = false;
+          b.guardAngle += dt * 0.38 * b.strafeDir;
+          const ztx = b.zoneX + Math.cos(b.guardAngle) * 2.2;
+          const zty = b.zoneY + Math.sin(b.guardAngle) * 2.2;
+          if (Math.hypot(ztx - b.x, zty - b.y) > 0.65) moveSmartToward(ztx, zty, b.speed * 0.85);
+          continue;
+        }
+        b.crouching = false;
         let tx = b.patrolTarget[0], ty = b.patrolTarget[1], spdMult = b.role === 'atk' ? 1.0 : 0.88;
         if (config.mode === 'ctf') {
           const ownFlag = b.team === 'blue' ? match.blueFlag : match.redFlag;
@@ -3055,7 +3350,7 @@
     // Live Altitude, Stance & Compass
     $('alt-pill').textContent = `ALT ${player.z.toFixed(1)}m`;
     const sp = $('stance-pill');
-    const txt = player.mantling ? 'CLIMB' : player.sliding ? 'SLIDE' : (!player.grounded ? 'AIR' : (player.crouching ? 'DUCK' : (player.sprinting ? 'RUN' : (player.z >= 0.5 ? 'ON TOP' : (roofAt(player.x, player.y) > 0 && player.z < roofAt(player.x, player.y) - 0.5 ? 'INDOORS' : 'STAND')))));
+    const txt = player.climbingLadder ? 'LADDER' : player.mantling ? 'CLIMB' : player.sliding ? 'SLIDE' : (!player.grounded ? 'AIR' : (player.crouching ? 'DUCK' : (player.sprinting ? 'RUN' : (player.z >= 0.5 ? 'ON TOP' : (roofAt(player.x, player.y) > 0 && player.z < roofAt(player.x, player.y) - 0.5 ? 'INDOORS' : 'STAND')))));
     if (sp.textContent !== txt) { sp.textContent = txt; sp.className = player.mantling?'mantle':player.sliding?'slide':!player.grounded?'air':player.crouching?'crouch':player.z>=0.5?'elevated':''; }
     if (onlineState.enabled) {
       for (const pr of onlineState.peers.values()) {
@@ -3372,7 +3667,7 @@
   }
 
   function drawBotSprite(b, sx, floorY, h, dist) {
-    const sh = h * 0.94, sw = sh * 0.44, top = floorY - sh + Math.sin(b.walkPhase)*(sh*0.02);
+    const _crouch = b.crouching ? 0.72 : 1.0; const sh = h * 0.94 * _crouch, sw = h * 0.94 * 0.44, top = floorY - sh + Math.sin(b.walkPhase)*(sh*0.015);
     const isAlly = b.team === (player.team || 'blue');
     ctx.save(); ctx.globalAlpha = Math.max(0.32, 1 - dist / 36);
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(sx, floorY, sw*0.48, Math.max(3,sh*0.06), 0, 0, Math.PI*2); ctx.fill();
@@ -3382,7 +3677,7 @@
     ctx.fillStyle=suit; ctx.fillRect(sx-sw*0.28,top+sh*0.58,sw*0.22,sh*0.36); ctx.fillRect(sx+sw*0.06,top+sh*0.58,sw*0.22,sh*0.36);
     ctx.fillStyle=suit; ctx.fillRect(sx-sw*0.34,top+sh*0.22,sw*0.68,sh*0.4);
     ctx.fillStyle=vest; ctx.fillRect(sx-sw*0.28,top+sh*0.25,sw*0.56,sh*0.32);
-    ctx.fillStyle='#0f1215'; ctx.fillRect(sx-sw*0.12,top+sh*0.38,sw*0.56,sh*0.08);
+    ctx.fillStyle='#0f1215'; if (b.weapon && b.weapon.id === 'l96') ctx.fillRect(sx-sw*0.12,top+sh*0.36,sw*0.92,Math.max(2,sh*0.06)); else if (b.weapon && b.weapon.id === 'g18') ctx.fillRect(sx+sw*0.06,top+sh*0.39,sw*0.36,Math.max(2,sh*0.07)); else ctx.fillRect(sx-sw*0.12,top+sh*0.38,sw*0.56,sh*0.08);
     if (b.muzzle>0) { ctx.fillStyle='#fde047'; ctx.beginPath(); ctx.arc(sx+sw*0.46,top+sh*0.41,Math.max(4,sw*0.18),0,Math.PI*2); ctx.fill(); }
     ctx.fillStyle='#c79b73'; ctx.beginPath(); ctx.arc(sx,top+sh*0.15,sw*0.21,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='#1f2428'; ctx.beginPath(); ctx.arc(sx,top+sh*0.11,sw*0.23,Math.PI,0); ctx.fill();
@@ -3402,7 +3697,7 @@
       if (dist < 18) {
         ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = b.following ? '#34d399' : '#93c5fd';
-        ctx.fillText(b.following ? 'SQUAD' : (b.role==='atk'?'ATK':'DEF'), sx, top - 19);
+        ctx.fillText(b.following ? 'SQUAD' : (b.archetype==='sniper'?'SNP':b.archetype==='hider'?'HIDE':b.role==='atk'?'ATK':'DEF'), sx, top - 19);
       }
     } else {
       if (b.hp < b.maxHp && dist < 24) {
@@ -3412,7 +3707,7 @@
       if (!isAlly && b.team !== 'solo' && dist < 16) {
         ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = b.role === 'atk' ? '#fb923c' : '#fca5a5';
-        ctx.fillText(b.role === 'atk' ? 'ATK' : 'DEF', sx, top - 15);
+        ctx.fillText(b.archetype==='sniper'?'SNP':b.archetype==='hider'?'HIDE':(b.role === 'atk' ? 'ATK' : 'DEF'), sx, top - 15);
       }
     }
     ctx.restore();
@@ -3502,13 +3797,13 @@
     const allies = bots.filter(b=>b.team===myTHud).length + 1;
     const enemies = bots.filter(b=>b.team!==myTHud).length;
     if (config.mode==='ctf') { $('val-p1').textContent=match.ctfBlue; $('val-mid').textContent=`${allies}v${enemies}`; $('val-p2').textContent=match.ctfRed; }
-    else if (config.mode==='tdm') { $('val-p1').textContent=match.tdmBlue||0; $('val-mid').textContent='TDM 25'; $('val-p2').textContent=match.tdmRed||0; }
+    else if (config.mode==='tdm') { $('val-p1').textContent=match.tdmBlue||0; $('val-mid').textContent='TDM 60'; $('val-p2').textContent=match.tdmRed||0; }
     else if (config.mode==='ffa') { $('val-p1').textContent=player.kills; $('val-mid').textContent=enemies+1; $('val-p2').textContent=enemies; }
     else if (config.mode==='dom') { $('val-p1').textContent=match.domBlue; $('val-mid').textContent=`${allies}v${enemies}`; $('val-p2').textContent=match.domRed; }
     else if (config.mode==='hardpoint') { $('val-p1').textContent=match.domBlue; $('val-mid').textContent=`${Math.ceil(match.hpTimer||0)}s`; $('val-p2').textContent=match.domRed; }
     else if (config.mode==='elim') { $('val-p1').textContent=allies; $('val-mid').textContent='ELIM'; $('val-p2').textContent=enemies; }
     else if (config.mode==='laststand') { $('val-p1').textContent=player.kills; $('val-mid').textContent=enemies+1; $('val-p2').textContent=enemies; }
-    else { $('val-p1').textContent=player.kills; $('val-mid').textContent=match.wave; $('val-p2').textContent=enemies; }
+    else { $('val-p1').textContent=player.kills; $('val-mid').textContent=`W${match.wave} ♥${match.lives != null ? match.lives : 3}`; $('val-p2').textContent=enemies; }
     $('streak-uav').classList.toggle('ready', player.uavReady); $('streak-air').classList.toggle('ready', player.airReady); $('streak-jug').classList.toggle('ready', player.jugReady);
   }
 
@@ -3538,7 +3833,7 @@
     if (e.code==='Space') { e.preventDefault(); tryJumpOrMantle(); }
     if (e.code==='KeyC'||e.code==='ControlLeft'||e.code==='ControlRight') { e.preventDefault(); toggleCrouchOrSlide(); }
     if (e.code==='KeyR') startReload(); if (e.code==='KeyQ') player.ads=!player.ads;
-    if (e.code==='KeyG') throwGrenade(); if (e.code==='KeyE') throwStun(); if (e.code==='KeyV') meleeAttack();
+    if (e.code==='KeyG') throwGrenade(); if (e.code==='KeyE') { if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder); else throwStun(); } if (e.code==='KeyV') meleeAttack();
     if (e.code==='KeyH' && nearbyAlly) toggleAllyFollow(nearbyAlly);
     if (e.code==='KeyF') activateKillstreak(); if (e.code==='Escape'||e.code==='KeyP') pauseGame();
     if (e.code==='BracketLeft'||e.code==='KeyZ') { e.preventDefault(); cycleWeapon(-1); }
@@ -3820,7 +4115,7 @@
     holdBtn('pb-fire', () => { player.firing = true; fireWeapon(); }, () => { player.firing = false; });
     holdBtn('pb-ads', () => { player.ads = !player.ads; });
     holdBtn('pb-jump', () => { tryJumpOrMantle(); });
-    holdBtn('pb-reload', () => { startReload(); });
+    holdBtn('pb-reload', () => { if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder); else startReload(); });
     holdBtn('pb-swap', () => { cycleWeapon(1); });
     holdBtn('pb-run', () => { phoneRunToggle = !phoneRunToggle; const rb = $('pb-run'); if (rb) rb.classList.toggle('active', phoneRunToggle); showToast(phoneRunToggle ? 'RUN: ON' : 'RUN: OFF', 0.6); });
   })();
