@@ -261,7 +261,7 @@
   #my-team-badge { font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 3px 10px; border-radius: 99px; border: 1px solid rgba(56,189,248,0.6); background: rgba(14,116,144,0.38); color: #e0f2fe; text-transform: uppercase; margin-bottom: 2px; }
   #my-team-badge.red { border-color: rgba(248,113,113,0.7); background: rgba(153,27,27,0.48); color: #fee2e2; }
   #my-team-badge.solo { border-color: rgba(251,191,36,0.7); background: rgba(120,53,15,0.48); color: #fef3c7; }
-  #dev-debug-hud { position: absolute; left: 14px; top: 186px; font-family: var(--mono); font-size: 10px; color: #86efac; background: rgba(2,6,23,0.72); border: 1px solid rgba(34,197,94,0.4); border-radius: 6px; padding: 6px 8px; line-height: 1.45; display: none; pointer-events: none; z-index: 15; white-space: pre; }
+  #dev-debug-hud { position: absolute; left: 14px; top: 186px; max-width: 300px; font-family: var(--mono); font-size: 10px; color: #86efac; background: rgba(2,6,23,0.84); border: 1px solid rgba(34,197,94,0.48); border-radius: 6px; padding: 7px 9px; line-height: 1.45; display: none; pointer-events: none; z-index: 35; white-space: pre-wrap; }
   #dev-debug-hud.active { display: block; }
   .dev-pin-display { font-family: var(--mono); font-size: 26px; letter-spacing: 10px; text-align: center; background: rgba(2,6,23,0.85); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 10px; margin: 12px 0; color: #38bdf8; min-height: 50px; }
   .dev-pin-display.err { border-color: #ef4444; color: #fca5a5; }
@@ -617,7 +617,10 @@
     <label class="dev-opt-row"><span><b>Infinite Ammo &amp; No Reload</b><small>Magazine never empties while testing fire rates &amp; hitboxes</small></span><input type="checkbox" id="dt-inf-ammo" /></label>
     <label class="dev-opt-row"><span><b>Super Speed (2.4×)</b><small>Move much faster around 60×60 maps for quick testing</small></span><input type="checkbox" id="dt-speed" /></label>
     <label class="dev-opt-row"><span><b>Always-On UAV Radar</b><small>Shows all bots &amp; online players on the minimap at all times</small></span><input type="checkbox" id="dt-uav" /></label>
-    <label class="dev-opt-row"><span><b>Live Debug Readout</b><small>Shows X/Y/Z coords, team, host status &amp; online peer count</small></span><input type="checkbox" id="dt-debug" /></label>
+    <label class="dev-opt-row"><span><b>Freeze All Bots</b><small>Stops bots from moving or shooting so you can inspect maps &amp; spawns</small></span><input type="checkbox" id="dt-freeze-bots" /></label>
+    <label class="dev-opt-row"><span><b>One-Shot Eliminations</b><small>Every hit deals instant KO damage for fast score &amp; win/loss testing</small></span><input type="checkbox" id="dt-one-shot" /></label>
+    <label class="dev-opt-row"><span><b>Super Jump (Roof Leap)</b><small>High jump boost to leap straight onto tall roofs &amp; watchtowers</small></span><input type="checkbox" id="dt-super-jump" /></label>
+    <label class="dev-opt-row"><span><b>Live Debug Readout &amp; Match Log</b><small>Shows live coords, team, scores &amp; post-match teams/scores/end reason</small></span><input type="checkbox" id="dt-debug" /></label>
     <div class="cta-row" style="margin-top:12px;gap:8px;flex-wrap:wrap;">
       <button class="btn-deploy" id="dev-btn-save" type="button" style="flex:1;">SAVE &amp; CLOSE</button>
       <button class="btn-sec" id="dev-btn-reset" type="button">RESET ALL</button>
@@ -1540,11 +1543,12 @@
   let config = { mode: 'ctf', diff: 'regular', mapKey: 'dust', perk: 'sleight', loadout: 0, sens: store.get('bz_sens', 1.0), rumble: store.get('bz_rumble', true) };
   let bestStats = store.get('bz_best', { wins: 0, kills: 0 });
   const AI_SKILL = { recruit: { reaction: 1.4, accuracy: 0.4 }, regular: { reaction: 1.05, accuracy: 0.58 }, veteran: { reaction: 0.72, accuracy: 0.78 } };
-  const devTest = store.get('bz_dev_test', {
+  const devTest = Object.assign({
     greenOnline: false, wallOutline: false, botOutline: false,
-    godMode: false, infAmmo: false, superSpeed: false, forceUav: false, showDebug: false
-  });
-  let devPinBuf = '', scoreSyncTimer = 0;
+    godMode: false, infAmmo: false, superSpeed: false, forceUav: false,
+    freezeBots: false, oneShot: false, superJump: false, showDebug: false
+  }, store.get('bz_dev_test', {}));
+  let devPinBuf = '', scoreSyncTimer = 0, lastMatchSummary = '';
 
   let state = 'menu', map = MAPS.dust, W = 960, H = 540, zBuffer = new Float32Array(1200), rafId = null, lastTime = 0;
   const DEFAULT_HP = 200, DEFAULT_MOVE_SPEED = 3.5;
@@ -2114,7 +2118,7 @@
   function exitPointerLockSafe() { try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch {} }
   function pauseGame() { if (state!=='playing') return; $('squad-prompt').classList.remove('show'); state='paused'; player.firing=false; player.ads=false; exitPointerLockSafe(); $('p-kills').textContent=player.kills; $('p-deaths').textContent=player.deaths; $('p-streak').textContent=player.maxStreak; pauseOverlay.classList.remove('hidden'); padRow=0; padCol=0; if(padConnected) applyPadFocus(); }
   function resumeGame() { if (state!=='paused') return; state='playing'; pauseOverlay.classList.add('hidden'); clearPadFocus(); requestPointerLockSafe(); }
-  function returnToMenu() { state='menu'; exitPointerLockSafe(); hud.classList.remove('active'); pauseOverlay.classList.add('hidden'); endOverlay.classList.add('hidden'); scopeOverlay.classList.remove('active'); menuOverlay.classList.remove('hidden'); padRow=5; padCol=0; if(padConnected) applyPadFocus(); updateBestLabel(); }
+  function returnToMenu() { state='menu'; lastMatchSummary=''; refreshDebugHud(); exitPointerLockSafe(); hud.classList.remove('active'); pauseOverlay.classList.add('hidden'); endOverlay.classList.add('hidden'); scopeOverlay.classList.remove('active'); menuOverlay.classList.remove('hidden'); padRow=5; padCol=0; if(padConnected) applyPadFocus(); updateBestLabel(); }
 
   function getSyncedScores() {
     return {
@@ -2145,6 +2149,49 @@
     if (sc.domRed != null) match.domRed = sc.domRed;
     updateHUD();
   }
+  function refreshDebugHud() {
+    const dbg = $('dev-debug-hud');
+    if (!dbg) return;
+    if (!devTest.showDebug) {
+      dbg.classList.remove('active');
+      dbg.textContent = '';
+      return;
+    }
+    if (state === 'ended' && lastMatchSummary) {
+      dbg.classList.add('active');
+      dbg.textContent = lastMatchSummary;
+      return;
+    }
+    if (state === 'playing') {
+      const bSc = config.mode==='ctf' ? (match.ctfBlue||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domBlue||0) : (match.tdmBlue||0);
+      const rSc = config.mode==='ctf' ? (match.ctfRed||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domRed||0) : (match.tdmRed||0);
+      dbg.classList.add('active');
+      dbg.textContent = `POS: ${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}\nTEAM: ${(player.team||'blue').toUpperCase()} | HOST: ${isMatchHost()?'YES':'NO'}\nPEERS: ${onlineState.peers.size} | MODE: ${config.mode.toUpperCase()}\nSCORE B/R: ${bSc} - ${rSc}`;
+    } else {
+      dbg.classList.remove('active');
+      dbg.textContent = '';
+    }
+  }
+  function buildRoundSummary(victory, reason) {
+    const blueNames = [], redNames = [];
+    const myT = player.team || 'blue';
+    const myTag = `YOU (${onlineState.myName || 'PLAYER'})`;
+    if (config.mode === 'ffa' || config.mode === 'laststand') {
+      blueNames.push(myTag);
+      for (const pr of onlineState.peers.values()) blueNames.push(pr.name || 'PLAYER');
+      for (const b of bots) redNames.push(b.name);
+    } else {
+      if (myT === 'red') redNames.push(myTag); else blueNames.push(myTag);
+      for (const [pid, pr] of onlineState.peers) {
+        const pt = (onlineState.assignedTeams && onlineState.assignedTeams[pid]) || pr.team || 'blue';
+        (pt === 'red' ? redNames : blueNames).push(pr.name || 'PLAYER');
+      }
+      for (const b of bots) (b.team === 'red' ? redNames : blueNames).push(b.name);
+    }
+    const bSc = config.mode==='ctf' ? (match.ctfBlue||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domBlue||0) : (match.tdmBlue||0);
+    const rSc = config.mode==='ctf' ? (match.ctfRed||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domRed||0) : (match.tdmRed||0);
+    return `ROUND ${victory ? 'VICTORY' : 'DEFEAT'} • ${config.mode.toUpperCase()}\nENDED BY: ${reason}\nSCORE: BLUE ${bSc} - RED ${rSc}\nBLUE: ${blueNames.join(', ') || 'None'}\nRED: ${redNames.join(', ') || 'None'}`;
+  }
   function endMatch(victory, reason, opts = {}) {
     if (state === 'ended') return;
     const wasPlaying = state === 'playing';
@@ -2174,6 +2221,8 @@
     $('end-sub').textContent = reason;
     $('e-kills').textContent = player.kills; $('e-hs').textContent = player.headshots; $('e-acc').textContent = acc + '%';
     $('e-deaths').textContent = player.deaths; $('e-streak').textContent = player.maxStreak; $('e-score').textContent = player.score;
+    lastMatchSummary = buildRoundSummary(victory, reason);
+    refreshDebugHud();
     endOverlay.classList.remove('hidden'); padRow=0; padCol=0; if(padConnected) applyPadFocus();
   }
 
@@ -2208,7 +2257,7 @@
     if (player.sliding) player.sliding = false;
     if (!player.grounded && !(player.coyote && player.coyote > 0)) return;
     player.coyote = 0;
-    player.grounded = false; player.vz = 5.8; padSprintToggle = false;
+    player.grounded = false; player.vz = devTest.superJump ? 9.4 : 5.8; padSprintToggle = false;
     AudioFX.init(); rumble(0.18, 0.25, 50);
   }
   function toggleCrouchOrSlide() {
@@ -2327,14 +2376,14 @@
       if (closestPeer) {
         hitAny = true;
         const fall = Math.max(0.5, 1 - (closestDist / w.range) * 0.35);
-        const dmg = Math.round(w.damage * (peerHs ? 1.95 : 1) * fall);
+        const dmg = devTest.oneShot ? 9999 : Math.round(w.damage * (peerHs ? 1.95 : 1) * fall);
         dmgPopups.push({ x: closestPeer.x, y: closestPeer.y, z: closestPeer.z || 0, val: dmg, crit: peerHs, life: 0.65, maxLife: 0.65 });
         if (peerHs) hitCrit = true;
         sendNet({ type: 'hit', targetId: closestPeerId, dmg, hs: peerHs, fromName: onlineState.myName, fromX: player.x, fromY: player.y, weapon: w.name });
       } else if (closest) {
         hitAny = true;
         const fall = Math.max(0.5, 1 - (closestDist / w.range) * 0.35);
-        const dmg = Math.round(w.damage * (hs ? 1.95 : 1) * fall);
+        const dmg = devTest.oneShot ? 9999 : Math.round(w.damage * (hs ? 1.95 : 1) * fall);
         closest.hp -= dmg; closest.hitFlash = 0.16;
         dmgPopups.push({ x: closest.x, y: closest.y, z: closest.z, val: dmg, crit: hs, life: 0.65, maxLife: 0.65 });
         if (hs) hitCrit = true;
@@ -2375,7 +2424,7 @@
     }
 
     const byPlayer = killerName === 'YOU';
-    addKillFeed(`${killerName} [${via}] ${b.name}${hs ? ' • HS' : ''}`, hs, b.team === 'red' && !byPlayer);
+    addKillFeed(`${killerName} [${via}] ${b.name}${hs ? ' • HS' : ''}`, hs, b.team !== (player.team || 'blue') && !byPlayer);
 
     if (byPlayer) {
       player.kills++; player.streak++; if (player.streak > player.maxStreak) player.maxStreak = player.streak; if (hs) player.headshots++;
@@ -2594,20 +2643,37 @@
     // --- Capture the Flag Logic ---
     if (config.mode === 'ctf') {
       const bf = match.blueFlag, rf = match.redFlag;
-      // Player picks up red flag
-      if (!rf.carrier && Math.hypot(player.x - rf.x, player.y - rf.y) < 1.3) {
-        rf.carrier = player; player.carryingFlag = true;
-        showMedal('FLAG TAKEN', 'RETURN TO BLUE BASE'); AudioFX.ping(); rumble(0.4, 0.7, 160);
+      const myT = player.team === 'red' ? 'red' : 'blue';
+      const ownFlag = myT === 'red' ? rf : bf;
+      const eneFlag = myT === 'red' ? bf : rf;
+      const ownName = myT === 'red' ? 'RED' : 'BLUE';
+      const eneName = myT === 'red' ? 'BLUE' : 'RED';
+      const ownScoreKey = myT === 'red' ? 'ctfRed' : 'ctfBlue';
+      const eneScoreKey = myT === 'red' ? 'ctfBlue' : 'ctfRed';
+      const bumpCtfScore = (field) => {
+        if (!onlineState.enabled || isMatchHost()) {
+          match[field] = (match[field] || 0) + 1;
+          if (onlineState.enabled) broadcastScores();
+        } else {
+          sendNet({ type: 'score_event', field, delta: 1 });
+          match[field] = (match[field] || 0) + 1;
+        }
+      };
+      // Player picks up enemy flag
+      if (!eneFlag.carrier && Math.hypot(player.x - eneFlag.x, player.y - eneFlag.y) < 1.3) {
+        eneFlag.carrier = player; player.carryingFlag = true;
+        showMedal('FLAG TAKEN', `RETURN TO ${ownName} BASE`); AudioFX.ping(); rumble(0.4, 0.7, 160);
       }
-      // Player returns blue flag if dropped
-      if (!bf.carrier && (bf.x !== bf.homeX || bf.y !== bf.homeY) && Math.hypot(player.x - bf.x, player.y - bf.y) < 1.3) {
-        bf.x = bf.homeX; bf.y = bf.homeY; showToast('BLUE FLAG RETURNED!', 1.8); AudioFX.ping();
+      // Player returns own flag if dropped
+      if (!ownFlag.carrier && (ownFlag.x !== ownFlag.homeX || ownFlag.y !== ownFlag.homeY) && Math.hypot(player.x - ownFlag.x, player.y - ownFlag.y) < 1.3) {
+        ownFlag.x = ownFlag.homeX; ownFlag.y = ownFlag.homeY; showToast(`${ownName} FLAG RETURNED!`, 1.8); AudioFX.ping();
       }
       // Player scores!
-      if (rf.carrier === player && Math.hypot(player.x - bf.homeX, player.y - bf.homeY) < 1.6) {
-        if (player.team === 'red') match.ctfRed++; else match.ctfBlue++; if (onlineState.enabled) broadcastScores(); player.carryingFlag = false; rf.carrier = null; rf.x = rf.homeX; rf.y = rf.homeY;
-        player.score += 300; showMedal('FLAG CAPTURED!', `BLUE ${match.ctfBlue} / 3`); AudioFX.medal();
-        if ((player.team||'blue') === 'blue' ? match.ctfBlue >= 3 : match.ctfRed >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+      if (eneFlag.carrier === player && Math.hypot(player.x - ownFlag.homeX, player.y - ownFlag.homeY) < 1.6) {
+        bumpCtfScore(ownScoreKey);
+        player.carryingFlag = false; eneFlag.carrier = null; eneFlag.x = eneFlag.homeX; eneFlag.y = eneFlag.homeY;
+        player.score += 300; showMedal('FLAG CAPTURED!', `${ownName} ${match[ownScoreKey]} / 3`); AudioFX.medal();
+        if (match[ownScoreKey] >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
       }
       // Bots interact with flags: Grab, Return Dropped Own Flag, and Score Captures!
       for (const b of bots) {
@@ -2617,35 +2683,47 @@
           }
           if (!rf.carrier && Math.hypot(b.x - rf.x, b.y - rf.y) < 1.55) {
             rf.carrier = b; b.carryingFlag = true; b.following = false; b.wp = null;
-            showToast(`${b.name} TOOK RED FLAG!`, 2.0); AudioFX.ping();
+            if (myT === 'blue') { showToast(`${b.name} TOOK RED FLAG!`, 2.0); AudioFX.ping(); }
+            else { showMedal('FLAG STOLEN!', `${b.name} HAS RED FLAG`); AudioFX.hurt(); rumble(0.38, 0.55, 160); }
           }
           if (rf.carrier === b && Math.hypot(b.x - bf.homeX, b.y - bf.homeY) < 1.9) {
-            match.ctfBlue++; b.carryingFlag = false; rf.carrier = null; rf.x = rf.homeX; rf.y = rf.homeY;
-            showMedal('ALLY CAPTURED!', `BLUE ${match.ctfBlue} / 3`); AudioFX.medal();
-            if ((player.team||'blue') === 'blue' ? match.ctfBlue >= 3 : match.ctfRed >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+            bumpCtfScore('ctfBlue'); b.carryingFlag = false; rf.carrier = null; rf.x = rf.homeX; rf.y = rf.homeY;
+            if (myT === 'blue') {
+              showMedal('ALLY CAPTURED!', `BLUE ${match.ctfBlue} / 3`); AudioFX.medal();
+              if (match.ctfBlue >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+            } else {
+              showMedal('ENEMY SCORED!', `BLUE ${match.ctfBlue} / 3`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
+              if (match.ctfBlue >= 3) { endMatch(false, 'Enemy team captured 3 flags.'); return; }
+            }
           }
         } else if (b.team === 'red') {
           if (!rf.carrier && (rf.x !== rf.homeX || rf.y !== rf.homeY) && Math.hypot(b.x - rf.x, b.y - rf.y) < 1.55) {
-            rf.x = rf.homeX; rf.y = rf.homeY; showToast('ENEMY RETURNED RED FLAG!', 1.8); AudioFX.ping();
+            rf.x = rf.homeX; rf.y = rf.homeY; showToast(myT === 'red' ? `${b.name} RETURNED RED FLAG!` : 'ENEMY RETURNED RED FLAG!', 1.8); AudioFX.ping();
           }
           if (!bf.carrier && Math.hypot(b.x - bf.x, b.y - bf.y) < 1.55) {
-            bf.carrier = b; b.carryingFlag = true; b.wp = null;
-            showMedal('FLAG STOLEN!', `${b.name} HAS BLUE FLAG`); AudioFX.hurt(); rumble(0.38, 0.55, 160);
+            bf.carrier = b; b.carryingFlag = true; b.following = false; b.wp = null;
+            if (myT === 'red') { showToast(`${b.name} TOOK BLUE FLAG!`, 2.0); AudioFX.ping(); }
+            else { showMedal('FLAG STOLEN!', `${b.name} HAS BLUE FLAG`); AudioFX.hurt(); rumble(0.38, 0.55, 160); }
           }
           if (bf.carrier === b && Math.hypot(b.x - rf.homeX, b.y - rf.homeY) < 1.9) {
-            match.ctfRed++; b.carryingFlag = false; bf.carrier = null; bf.x = bf.homeX; bf.y = bf.homeY;
-            showMedal('ENEMY SCORED!', `RED ${match.ctfRed} / 3`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
-            if ((player.team||'blue') === 'blue' ? match.ctfRed >= 3 : match.ctfBlue >= 3) { endMatch(false, 'Enemy team captured 3 flags.'); return; }
+            bumpCtfScore('ctfRed'); b.carryingFlag = false; bf.carrier = null; bf.x = bf.homeX; bf.y = bf.homeY;
+            if (myT === 'red') {
+              showMedal('ALLY CAPTURED!', `RED ${match.ctfRed} / 3`); AudioFX.medal();
+              if (match.ctfRed >= 3) { slowMoTimer = 0.9; pendingWinReason = 'Your team captured 3 enemy flags!'; }
+            } else {
+              showMedal('ENEMY SCORED!', `RED ${match.ctfRed} / 3`); AudioFX.explosion(false); rumble(0.5, 0.65, 220);
+              if (match.ctfRed >= 3) { endMatch(false, 'Enemy team captured 3 flags.'); return; }
+            }
           }
         }
       }
       if (bf.carrier) { bf.x = bf.carrier.x; bf.y = bf.carrier.y; }
       if (rf.carrier) { rf.x = rf.carrier.x; rf.y = rf.carrier.y; }
-      const bStat = bf.carrier ? `TAKEN (${bf.carrier.name || 'ENEMY'})` : (bf.x!==bf.homeX||bf.y!==bf.homeY ? 'DROPPED' : 'HOME');
-      const rStat = rf.carrier === player ? 'YOU!' : rf.carrier ? `TAKEN (${rf.carrier.name})` : (rf.x!==rf.homeX||rf.y!==rf.homeY ? 'DROPPED' : 'HOME');
-      $('ctf-status-bar').textContent = rf.carrier === player
-        ? '★ CARRYING RED FLAG — RETURN TO BLUE BASE!'
-        : bf.carrier ? `⚠ ${bf.carrier.name} HAS BLUE FLAG — INTERCEPT!` : `BLUE: ${bStat} • RED: ${rStat}`;
+      const bStat = bf.carrier === player ? 'YOU!' : bf.carrier ? `TAKEN (${bf.carrier.name || 'ENEMY'})` : (bf.x!==bf.homeX||bf.y!==bf.homeY ? 'DROPPED' : 'HOME');
+      const rStat = rf.carrier === player ? 'YOU!' : rf.carrier ? `TAKEN (${rf.carrier.name || 'ENEMY'})` : (rf.x!==rf.homeX||rf.y!==rf.homeY ? 'DROPPED' : 'HOME');
+      $('ctf-status-bar').textContent = eneFlag.carrier === player
+        ? `★ CARRYING ${eneName} FLAG — RETURN TO ${ownName} BASE!`
+        : ownFlag.carrier ? `⚠ ${ownFlag.carrier.name} HAS ${ownName} FLAG — INTERCEPT!` : `BLUE: ${bStat} • RED: ${rStat}`;
     }
 
     // --- Domination Logic (with full allied team!) ---
@@ -2665,16 +2743,21 @@
         const myTDom = player.team || 'blue'; const blueIn = (myTDom==='blue' && Math.hypot(player.x-fl.x, player.y-fl.y) < 2.2) || bots.some(b=>b.team==='blue'&&Math.hypot(b.x-fl.x,b.y-fl.y)<2.2);
         const redIn  = (myTDom==='red' && Math.hypot(player.x-fl.x, player.y-fl.y) < 2.2) || bots.some(b=>b.team==='red'&&Math.hypot(b.x-fl.x,b.y-fl.y)<2.2);
         if (blueIn && !redIn && fl.owner !== 'player') {
-          fl.progress += dt * 36; if (Math.hypot(player.x-fl.x,player.y-fl.y)<2.2) cap = fl;
-          if (fl.progress >= 100) { fl.owner='player'; fl.progress=100; showToast(`CAPTURED ${fl.id}!`, 1.8); AudioFX.ping(); }
+          fl.progress += dt * (myTDom === 'blue' ? 36 : 26); if (myTDom === 'blue' && Math.hypot(player.x-fl.x,player.y-fl.y)<2.2) cap = fl;
+          if (fl.progress >= 100) { fl.owner='player'; fl.progress=100; showToast(myTDom==='blue'?`CAPTURED ${fl.id}!`:`HOSTILES TOOK ${fl.id}`, 1.8); if (myTDom==='blue') AudioFX.ping(); }
         } else if (redIn && !blueIn && fl.owner !== 'enemy') {
-          fl.progress -= dt * 26;
-          if (fl.progress <= -100) { fl.owner='enemy'; fl.progress=-100; showToast(`HOSTILES TOOK ${fl.id}`, 1.8); }
+          fl.progress -= dt * (myTDom === 'red' ? 36 : 26); if (myTDom === 'red' && Math.hypot(player.x-fl.x,player.y-fl.y)<2.2) cap = fl;
+          if (fl.progress <= -100) { fl.owner='enemy'; fl.progress=-100; showToast(myTDom==='red'?`CAPTURED ${fl.id}!`:`HOSTILES TOOK ${fl.id}`, 1.8); if (myTDom==='red') AudioFX.ping(); }
         }
         const ch = $(`flag-chip-${fl.id}`); if (ch) ch.className = 'flag-chip' + (fl.owner==='player'?' player':fl.owner==='enemy'?' enemy':'');
       }
       $('cap-bar-wrap').classList.toggle('show', Boolean(cap));
-      if (cap) { $('cap-label').textContent=`CAPTURING ${cap.id}`; $('cap-fill').style.width=`${Math.max(0,Math.min(100,cap.progress))}%`; }
+      if (cap) {
+        const myTDomCap = player.team === 'red' ? 'red' : 'blue';
+        const norm = myTDomCap === 'red' ? -cap.progress : cap.progress;
+        $('cap-label').textContent = (norm < 0 ? 'NEUTRALIZING ' : 'CAPTURING ') + cap.id;
+        $('cap-fill').style.width = `${Math.max(0, Math.min(100, norm))}%`;
+      }
       match.domTick += dt;
       if (match.domTick >= 1.5) {
         match.domTick = 0;
@@ -2752,7 +2835,7 @@
         }
       }
       if (b.hitFlash>0) b.hitFlash-=dt; if (b.muzzle>0) b.muzzle-=dt; if (b.pingTimer>0) b.pingTimer-=dt;
-      if (b.stunTimer>0) { b.stunTimer-=dt; continue; }
+      if (b.stunTimer>0 || devTest.freezeBots) { if (b.stunTimer>0) b.stunTimer-=dt; continue; }
       b.walkPhase += dt * 7;
       if (b.reloading) { b.reloadTimer -= dt; if (b.reloadTimer <= 0) { b.reloading = false; b.ammo = b.weapon.mag; } }
 
@@ -3003,13 +3086,7 @@
 
     const lowHpThr = DEFAULT_HP * 0.35; dmgVig.style.opacity = (player.hurtAlpha>0.02 || player.hp<lowHpThr) ? Math.max(player.hurtAlpha, player.hp<lowHpThr?0.32+Math.sin(performance.now()*0.009)*0.14:0) : 0;
     juggVig.style.opacity = player.jugTimer>0 ? '1' : '0';
-    const dbg = $('dev-debug-hud');
-    if (dbg) {
-      dbg.classList.toggle('active', Boolean(devTest.showDebug && state === 'playing'));
-      if (devTest.showDebug && state === 'playing') {
-        dbg.textContent = `POS: ${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}\nTEAM: ${(player.team||'blue').toUpperCase()} | HOST: ${isMatchHost()?'YES':'NO'}\nPEERS: ${onlineState.peers.size} | MODE: ${config.mode.toUpperCase()}\nSCORE B/R: ${match.tdmBlue||match.ctfBlue||match.domBlue||0} - ${match.tdmRed||match.ctfRed||match.domRed||0}`;
-      }
-    }
+    refreshDebugHud();
   }
 
   // --- True 3D Solid Polygon Renderer (Seamless Solid Roofs, Ceilings, Towers, Cranes & Zero Sawtooth Gaps!) ---
@@ -3560,6 +3637,9 @@
     if ($('dt-inf-ammo')) $('dt-inf-ammo').checked = !!devTest.infAmmo;
     if ($('dt-speed')) $('dt-speed').checked = !!devTest.superSpeed;
     if ($('dt-uav')) $('dt-uav').checked = !!devTest.forceUav;
+    if ($('dt-freeze-bots')) $('dt-freeze-bots').checked = !!devTest.freezeBots;
+    if ($('dt-one-shot')) $('dt-one-shot').checked = !!devTest.oneShot;
+    if ($('dt-super-jump')) $('dt-super-jump').checked = !!devTest.superJump;
     if ($('dt-debug')) $('dt-debug').checked = !!devTest.showDebug;
   }
   function openDevPin() {
@@ -3611,16 +3691,26 @@
     devTest.infAmmo     = !!$('dt-inf-ammo').checked;
     devTest.superSpeed  = !!$('dt-speed').checked;
     devTest.forceUav    = !!$('dt-uav').checked;
+    devTest.freezeBots  = !!$('dt-freeze-bots').checked;
+    devTest.oneShot     = !!$('dt-one-shot').checked;
+    devTest.superJump   = !!$('dt-super-jump').checked;
     devTest.showDebug   = !!$('dt-debug').checked;
     store.set('bz_dev_test', devTest);
+    refreshDebugHud();
     closeAllDevOverlays();
     showToast('TEST SETTINGS SAVED', 1.5);
     AudioFX.ping();
+  });
+  if ($('dt-debug')) $('dt-debug').addEventListener('change', () => {
+    devTest.showDebug = !!$('dt-debug').checked;
+    store.set('bz_dev_test', devTest);
+    refreshDebugHud();
   });
   if ($('dev-btn-reset')) $('dev-btn-reset').addEventListener('click', () => {
     Object.keys(devTest).forEach(k => devTest[k] = false);
     store.set('bz_dev_test', devTest);
     syncDevCheckboxes();
+    refreshDebugHud();
     showToast('TEST SETTINGS RESET', 1.2);
   });
   if ($('dev-btn-win')) $('dev-btn-win').addEventListener('click', () => {
@@ -3770,6 +3860,18 @@
     ).join('');
   }
 
+  function pickMostCommon(votes, validList, seed) {
+    const counts = new Map();
+    for (const v of votes) {
+      if (v && validList.includes(v)) counts.set(v, (counts.get(v) || 0) + 1);
+    }
+    if (counts.size === 0) return seededShuffle(validList, seed)[0];
+    let maxC = 0;
+    for (const c of counts.values()) if (c > maxC) maxC = c;
+    const tied = [];
+    for (const [val, c] of counts.entries()) if (c === maxC) tied.push(val);
+    return tied.length === 1 ? tied[0] : seededShuffle(tied, seed)[0];
+  }
   function finalizeMatchmaking(assignMsg = null) {
     if (!onlineState.mmActive || onlineState.mmPhase === 'reveal') return;
     onlineState.mmPhase = 'reveal';
@@ -3789,17 +3891,28 @@
       const sorted = [...onlineState.mmPool.values()].sort((a, b) => a.id.localeCompare(b.id)).slice(0, MAX_ONLINE_PLAYERS);
       const seed = Math.floor(Date.now() / 5000) ^ sorted.reduce((acc, p) => acc + p.id.charCodeAt(p.id.length - 1), 0);
       const shuffled = seededShuffle(sorted, seed);
-      shuffled.forEach((p, idx) => {
-        if (idx % 2 === 0 && blueTeam.length < 5) blueTeam.push(p);
-        else if (redTeam.length < 5) redTeam.push(p);
+      // True seeded coin-flip per player so online players can land on the SAME team OR opposite teams!
+      let teamRng = (seed ^ 0x9e3779b9) >>> 0;
+      const nextTeamBit = () => {
+        teamRng = (teamRng + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(teamRng ^ (teamRng >>> 15), 1 | teamRng);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      shuffled.forEach((p) => {
+        const wantBlue = nextTeamBit() < 0.5;
+        if (wantBlue && blueTeam.length < 5) blueTeam.push(p);
+        else if (!wantBlue && redTeam.length < 5) redTeam.push(p);
         else if (blueTeam.length < 5) blueTeam.push(p);
+        else redTeam.push(p);
       });
-      // Automatically pick a RANDOM map + its default shared settings (personal loadout/perk/sens/audio stay untouched!)
+      // Pick the MOST COMMON selected map, mode & difficulty across all players (separately, random tie-breaker!)
       const mapKeys = Object.keys(MAPS);
-      sharedMapKey = mapKeys[Math.abs(seed) % mapKeys.length];
-      const defs = MAP_DEFAULT_SETTINGS[sharedMapKey] || { mode: 'ctf', diff: 'regular' };
-      sharedMode = defs.mode;
-      sharedDiff = defs.diff;
+      const validModes = ['ctf','tdm','elim','hardpoint','dom','ffa','laststand','waves'];
+      const validDiffs = ['recruit','regular','veteran'];
+      sharedMapKey = pickMostCommon(sorted.map(p => p.mapKey), mapKeys, seed ^ 11);
+      sharedMode   = pickMostCommon(sorted.map(p => p.mode), validModes, seed ^ 29);
+      sharedDiff   = pickMostCommon(sorted.map(p => p.diff), validDiffs, seed ^ 47);
       sendNet({ type: 'mm_assign', blueTeam, redTeam, mode: sharedMode, mapKey: sharedMapKey, diff: sharedDiff });
     }
 
@@ -3818,7 +3931,7 @@
     const _mName = (MAPS[sharedMapKey] && MAPS[sharedMapKey].name) || sharedMapKey.toUpperCase();
     $('mm-sub').textContent = otherHumans === 0
       ? `0 other online players found — ${ _mName } (${sharedMode.toUpperCase()}) with bots! Your personal settings kept.`
-      : `${otherHumans} online player${otherHumans === 1 ? '' : 's'} matched! RANDOM MAP: ${_mName} • ${sharedMode.toUpperCase()} (your personal settings kept)`;
+      : `${otherHumans} online player${otherHumans === 1 ? '' : 's'} matched! VOTED: ${_mName} • ${sharedMode.toUpperCase()} • ${sharedDiff.toUpperCase()} (ties broken randomly)`;
     $('mm-list').style.display = 'none';
     $('mm-teams').style.display = 'grid';
     $('mm-blue-list').innerHTML = blueTeam.map(p => `<div class="mm-player-row"><span>${p.id===onlineState.myId?'YOU':p.name}</span><span class="mm-badge">${p.device||'PC'}</span></div>`).join('')
@@ -3860,7 +3973,7 @@
     onlineState.mmPhase = 'searching';
     onlineState.mmRemaining = 30;
     onlineState.mmPool.clear();
-    onlineState.mmPool.set(onlineState.myId, { id: onlineState.myId, name: onlineState.myName, device: onlineState.device, lastSeen: performance.now() });
+    onlineState.mmPool.set(onlineState.myId, { id: onlineState.myId, name: onlineState.myName, device: onlineState.device, mapKey: config.mapKey, mode: config.mode, diff: config.diff, lastSeen: performance.now() });
     for (const [id, pr] of onlineState.peers) {
       if (onlineState.mmPool.size < MAX_ONLINE_PLAYERS) {
         onlineState.mmPool.set(id, { id, name: pr.name || 'PLAYER', device: pr.device || 'PC', lastSeen: performance.now() });
@@ -3876,7 +3989,7 @@
     renderMatchmakingList();
 
     const broadcastJoin = () => {
-      sendNet({ type: 'mm_join', name: onlineState.myName, device: onlineState.device, mode: config.mode, mapKey: config.mapKey });
+      sendNet({ type: 'mm_join', name: onlineState.myName, device: onlineState.device, mode: config.mode, mapKey: config.mapKey, diff: config.diff });
     };
     broadcastJoin();
     onlineState.mmPingId = setInterval(broadcastJoin, 1000);
@@ -3911,7 +4024,8 @@
     }
     if (msg.type === 'mm_join') {
       if (onlineState.mmPool.size < MAX_ONLINE_PLAYERS || onlineState.mmPool.has(msg.sender)) {
-        onlineState.mmPool.set(msg.sender, { id: msg.sender, name: msg.name || 'PLAYER', device: msg.device || 'PC', lastSeen: performance.now() });
+        const prevVote = onlineState.mmPool.get(msg.sender) || {};
+        onlineState.mmPool.set(msg.sender, { id: msg.sender, name: msg.name || prevVote.name || 'PLAYER', device: msg.device || prevVote.device || 'PC', mapKey: msg.mapKey || prevVote.mapKey || null, mode: msg.mode || prevVote.mode || null, diff: msg.diff || prevVote.diff || null, lastSeen: performance.now() });
       }
       if (!onlineState.peers.has(msg.sender)) {
         onlineState.peers.set(msg.sender, { id: msg.sender, name: msg.name || 'PLAYER', device: msg.device || 'PC', team: 'blue', x: 10, y: 10, z: 0, hp: DEFAULT_HP, maxHp: DEFAULT_HP, lastSeen: performance.now(), isReal: true });
@@ -3996,7 +4110,7 @@
         ws.onopen = () => {
           onlineState.wsConnected = true;
           $('online-status').textContent = `ONLINE • CONNECTED (${onlineState.room}) • Phones & computers ready!`;
-          sendNet({ type: 'mm_join', name: onlineState.myName, device: onlineState.device, mode: config.mode, mapKey: config.mapKey });
+          sendNet({ type: 'mm_join', name: onlineState.myName, device: onlineState.device, mode: config.mode, mapKey: config.mapKey, diff: config.diff });
           sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName });
         };
         ws.onmessage = (e) => { try { handleNetMsg(JSON.parse(e.data)); } catch {} };
