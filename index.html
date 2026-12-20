@@ -636,7 +636,7 @@
     <label class="dev-opt-row"><span><b>Bot Outlines Through Walls</b><small>Subtle outline on bots through walls to test pathfinding</small></span><input type="checkbox" id="dt-bot-outline" /></label>
     <label class="dev-opt-row"><span><b>God Mode (Infinite HP)</b><small>Never lose health while testing maps, weapons &amp; jumps</small></span><input type="checkbox" id="dt-god" /></label>
     <label class="dev-opt-row"><span><b>Infinite Ammo &amp; No Reload</b><small>Magazine never empties while testing fire rates &amp; hitboxes</small></span><input type="checkbox" id="dt-inf-ammo" /></label>
-    <label class="dev-opt-row"><span><b>Super Speed (2.4×)</b><small>Move much faster around 60×60 maps for quick testing</small></span><input type="checkbox" id="dt-speed" /></label>
+    <label class="dev-opt-row"><span><b>Super Speed (2.4×)</b><small>Move much faster around 112×112 maps for quick testing</small></span><input type="checkbox" id="dt-speed" /></label>
     <label class="dev-opt-row"><span><b>Always-On UAV Radar</b><small>Shows all bots &amp; online players on the minimap at all times</small></span><input type="checkbox" id="dt-uav" /></label>
     <label class="dev-opt-row"><span><b>Freeze All Bots</b><small>Stops bots from moving or shooting so you can inspect maps &amp; spawns</small></span><input type="checkbox" id="dt-freeze-bots" /></label>
     <label class="dev-opt-row"><span><b>One-Shot Eliminations</b><small>Every hit deals instant KO damage for fast score &amp; win/loss testing</small></span><input type="checkbox" id="dt-one-shot" /></label>
@@ -5201,17 +5201,29 @@
   let menuMusicOn = store.get('bz_menu_music', true);
   let menuMusicMissing = false;
   let introPlaying = false;
-  const updateMusicBtn = () => { if (btnMenuMusic) btnMenuMusic.textContent = menuMusicOn ? 'MUSIC: ON' : 'MUSIC: OFF'; };
+  const updateMusicBtn = () => {
+    if (!btnMenuMusic) return;
+    if (menuMusicMissing) btnMenuMusic.textContent = 'MUSIC: NO FILE';
+    else if (!menuMusicOn) btnMenuMusic.textContent = 'MUSIC: OFF';
+    else if (menuAudio && !menuAudio.paused) btnMenuMusic.textContent = 'MUSIC: ON';
+    else btnMenuMusic.textContent = 'MUSIC: TAP';
+  };
   updateMusicBtn();
   function syncMenuMusic() {
-    if (!menuAudio || menuMusicMissing) return;
+    if (!menuAudio || menuMusicMissing) { updateMusicBtn(); return; }
     const shouldPlay = menuMusicOn && (state === 'menu' || state === 'ended') && !introPlaying;
     if (shouldPlay) {
-      menuAudio.volume = 0.45;
+      menuAudio.muted = false;
+      menuAudio.volume = 0.72;
       const p = menuAudio.play();
-      if (p && p.catch) p.catch(() => {});
+      if (p && p.then) {
+        p.then(() => updateMusicBtn()).catch(() => updateMusicBtn());
+      } else {
+        updateMusicBtn();
+      }
     } else {
       try { menuAudio.pause(); } catch {}
+      updateMusicBtn();
     }
   }
   const closeIntro = () => {
@@ -5226,6 +5238,7 @@
     syncMenuMusic();
     introOv.classList.remove('hidden');
     introVid.currentTime = 0;
+    if (btnIntroSound) btnIntroSound.textContent = introVid.muted ? 'UNMUTE' : 'MUTE';
     const p = introVid.play();
     if (p && p.then) {
       p.then(() => { if (btnIntroPlay) btnIntroPlay.style.display = 'none'; })
@@ -5233,9 +5246,13 @@
     }
   };
   const isHttpHost = /^https?:$/i.test(location.protocol);
-  if (isHttpHost && menuAudio) menuAudio.src = 'menu_theme.mp4';
-  if (isHttpHost && introVid) introVid.src = 'intro.mp4';
-  if (menuAudio) menuAudio.addEventListener('error', () => { menuMusicMissing = true; });
+  if (isHttpHost && menuAudio) { menuAudio.src = 'menu_theme.mp4'; try { menuAudio.load(); } catch {} }
+  if (isHttpHost && introVid) { introVid.src = 'intro.mp4'; try { introVid.load(); } catch {} }
+  if (menuAudio) {
+    menuAudio.addEventListener('error', () => { menuMusicMissing = true; updateMusicBtn(); });
+    menuAudio.addEventListener('playing', updateMusicBtn);
+    menuAudio.addEventListener('pause', updateMusicBtn);
+  }
   if (btnMenuMusic) btnMenuMusic.addEventListener('click', () => {
     menuMusicOn = !menuMusicOn;
     store.set('bz_menu_music', menuMusicOn);
@@ -5272,6 +5289,8 @@
   if (btnIntroSkip) btnIntroSkip.addEventListener('click', closeIntro);
   if (btnWatchIntro) btnWatchIntro.addEventListener('click', openIntro);
   const unlockMenuAudio = () => { if ((state === 'menu' || state === 'ended') && !introPlaying) syncMenuMusic(); };
+  window.addEventListener('click', unlockMenuAudio, { passive: true });
+  window.addEventListener('touchend', unlockMenuAudio, { passive: true });
   window.addEventListener('pointerdown', unlockMenuAudio, { passive: true });
   window.addEventListener('keydown', unlockMenuAudio, { passive: true });
 
