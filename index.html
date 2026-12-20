@@ -1330,67 +1330,92 @@
         if (RAt(r, c+1) !== rh) pushQuad(faces, [[c+1,r,zBot],[c+1,r+1,zBot],[c+1,r+1,zTop],[c+1,r,zTop]], shadeHex(pal.fascia, 0.92), 'rgba(0,0,0,0.35)', 'fascia', c+1, r+0.5, (zBot+zTop)*0.5);
       }
     }
-    // 4) Auto-place visible, climbable 3D ladders on tall towers & roofs!
+    // 4) Per-land custom-styled ladders ONLY on completely open-air un-mantleable towers (> 1.85m).
+    // Crane Yard = signature industrial ladder land (12); Dust/Killtower/Neon = very few (2 each, custom style);
+    // Snow Base & Jungle Ruins = ZERO ladders so they stay natural & true to their land!
+    const LADDER_STYLE = {
+      yard:      { max: 12, minDist: 8.5,  railCol: '#eab308', rungCol: '#1f2937', railW: 0.050, rungH: 0.038, stroke: 'rgba(0,0,0,0.65)', style: 'industrial' },
+      dust:      { max: 2,  minDist: 18.0, railCol: '#5a3a22', rungCol: '#c29b61', railW: 0.046, rungH: 0.040, stroke: 'rgba(40,20,5,0.65)', style: 'rope' },
+      killhouse: { max: 2,  minDist: 16.0, railCol: '#374151', rungCol: '#f97316', railW: 0.046, rungH: 0.036, stroke: 'rgba(0,0,0,0.65)', style: 'tactical' },
+      neon:      { max: 2,  minDist: 18.0, railCol: '#22d3ee', rungCol: '#e879f9', railW: 0.048, rungH: 0.036, stroke: '#e879f9', style: 'cyber' },
+      snow:      { max: 0,  minDist: 99,   railCol: '#94a3b8', rungCol: '#cbd5e1', railW: 0.03,  rungH: 0.025, stroke: 'rgba(0,0,0,0.3)', style: 'none' },
+      jungle:    { max: 0,  minDist: 99,   railCol: '#4d3b27', rungCol: '#7c9a3d', railW: 0.03,  rungH: 0.025, stroke: 'rgba(0,0,0,0.3)', style: 'none' }
+    };
+    const lStyle = LADDER_STYLE[m.palette] || { max: 0, minDist: 99, railCol: '#334155', rungCol: '#d6a44b', railW: 0.03, rungH: 0.025, stroke: 'rgba(0,0,0,0.4)', style: 'none' };
+    const ladderCands = [];
+    if (lStyle.max > 0) {
+      for (let r = 3; r < N - 3; r++) {
+        for (let c = 3; c < N - 3; c++) {
+          const h = m.heights[r][c];
+          const rh = m.roofH ? m.roofH[r][c] : 0;
+          const cell = m.grid[r][c];
+          let zTop = 0, prio = 0;
+          // Top landing MUST be clear (no roof slab hanging right over a solid block!)
+          if (cell > 0 && h >= 1.85 && h <= 4.8 && rh === 0) {
+            zTop = h;
+            prio = (cell === 6 ? 3.0 : cell === 7 ? 2.4 : cell === 5 ? 1.2 : 0) + zTop;
+          } else if (cell === 0 && rh >= 1.85 && rh <= 4.8) {
+            zTop = rh + ROOF_T;
+            prio = 1.6 + zTop;
+          } else continue;
+          const dirs = [
+            [r - 1, c, 'n'],
+            [r + 1, c, 's'],
+            [r, c - 1, 'w'],
+            [r, c + 1, 'e']
+          ];
+          // Require completely open outdoor air in front of the ladder (no roof overhead, no ground obstacles!)
+          const openDir = dirs.find(([nr, nc]) =>
+            nr > 1 && nc > 1 && nr < N - 2 && nc < N - 2 &&
+            m.heights[nr][nc] <= 0.15 && RAt(nr, nc) === 0
+          );
+          if (!openDir) continue;
+          const [nr, nc, side] = openDir;
+          ladderCands.push({ r, c, nr, nc, side, zTop, prio });
+        }
+      }
+      ladderCands.sort((a, b) => b.prio - a.prio || ((a.r * 11 + a.c * 17) % 23) - ((b.r * 11 + b.c * 17) % 23));
+    }
     const ladders = [];
-    const ladderSeen = new Set();
-    const tryAddLadder = (r, c, zTop, nr, nc, side) => {
-      if (nr < 1 || nc < 1 || nr >= N - 1 || nc >= N - 1) return false;
-      if (m.heights[nr][nc] > 0.15) return false;
-      const key = `${Math.floor(r / 6)}_${Math.floor(c / 6)}_${side}`;
-      if (ladderSeen.has(key)) return false;
-      ladderSeen.add(key);
+    for (const cand of ladderCands) {
+      if (ladders.length >= lStyle.max) break;
+      const wxC = cand.c + 0.5, wyC = cand.r + 0.5;
+      if (ladders.some(l => Math.hypot(l.topX - wxC, l.topY - wyC) < lStyle.minDist)) continue;
+      const { r, c, nr, nc, side, zTop } = cand;
       let wx = c + 0.5, wy = r + 0.5, nx = 0, ny = 0;
       if (side === 'n') { wy = r; ny = -1; }
       else if (side === 's') { wy = r + 1; ny = 1; }
       else if (side === 'w') { wx = c; nx = -1; }
       else if (side === 'e') { wx = c + 1; nx = 1; }
-      const ox = wx + nx * 0.06, oy = wy + ny * 0.06;
+      // Push 0.12m cleanly outside the wall & roof fascia so ladders never clip inside geometry!
+      const ox = wx + nx * 0.22, oy = wy + ny * 0.22;
       const tx = ny !== 0 ? 1 : 0, ty = nx !== 0 ? 1 : 0;
-      const railCol = m.palette === 'neon' ? '#22d3ee' : m.palette === 'dust' ? '#5c4028' : '#334155';
-      const rungCol = m.palette === 'neon' ? '#e879f9' : '#d6a44b';
-      for (const s of [-0.22, 0.22]) {
+      const railSpan = lStyle.style === 'rope' ? 0.19 : 0.23;
+      const topExtra = lStyle.style === 'industrial' ? 0.42 : lStyle.style === 'cyber' ? 0.34 : 0.24;
+      for (const s of [-railSpan, railSpan]) {
         const rx = ox + tx * s, ry = oy + ty * s;
         pushQuad(faces,
-          [[rx - tx*0.03, ry - ty*0.03, 0], [rx + tx*0.03, ry + ty*0.03, 0],
-           [rx + tx*0.03, ry + ty*0.03, zTop + 0.28], [rx - tx*0.03, ry - ty*0.03, zTop + 0.28]],
-          railCol, 'rgba(0,0,0,0.45)', 'ladder', rx, ry, zTop * 0.5
+          [[rx - tx*lStyle.railW, ry - ty*lStyle.railW, 0], [rx + tx*lStyle.railW, ry + ty*lStyle.railW, 0],
+           [rx + tx*lStyle.railW, ry + ty*lStyle.railW, zTop + topExtra], [rx - tx*lStyle.railW, ry - ty*lStyle.railW, zTop + topExtra]],
+          lStyle.railCol, lStyle.stroke, 'ladder', rx, ry, zTop * 0.5
         );
       }
-      const rungCount = Math.max(3, Math.floor(zTop / 0.38));
+      const rungStep = lStyle.style === 'rope' ? 0.36 : 0.42;
+      const rungCount = Math.max(4, Math.floor(zTop / rungStep));
       for (let i = 1; i <= rungCount; i++) {
         const rz = (zTop / (rungCount + 0.3)) * i;
         pushQuad(faces,
-          [[ox - tx*0.24, oy - ty*0.24, rz - 0.025], [ox + tx*0.24, oy + ty*0.24, rz - 0.025],
-           [ox + tx*0.24, oy + ty*0.24, rz + 0.025], [ox - tx*0.24, oy - ty*0.24, rz + 0.025]],
-          rungCol, 'rgba(0,0,0,0.35)', 'ladder', ox, oy, rz
+          [[ox - tx*(railSpan+0.02), oy - ty*(railSpan+0.02), rz - lStyle.rungH], [ox + tx*(railSpan+0.02), oy + ty*(railSpan+0.02), rz - lStyle.rungH],
+           [ox + tx*(railSpan+0.02), oy + ty*(railSpan+0.02), rz + lStyle.rungH], [ox - tx*(railSpan+0.02), oy - ty*(railSpan+0.02), rz + lStyle.rungH]],
+          lStyle.rungCol, lStyle.stroke, 'ladder', ox, oy, rz
         );
       }
       ladders.push({
         baseX: nc + 0.5, baseY: nr + 0.5, baseZ: 0,
         wallX: ox, wallY: oy,
         topX: c + 0.5, topY: r + 0.5, topZ: zTop,
-        side, nx, ny
+        side, nx, ny, style: lStyle.style
       });
-      return true;
-    };
-    for (let r = 2; r < N - 2; r++) {
-      for (let c = 2; c < N - 2; c++) {
-        const h = m.heights[r][c];
-        const rh = m.roofH ? m.roofH[r][c] : 0;
-        const cell = m.grid[r][c];
-        if (cell > 0 && h >= 1.35 && h <= 5.0) {
-          if (tryAddLadder(r, c, h, r - 1, c, 'n')) continue;
-          if (tryAddLadder(r, c, h, r + 1, c, 's')) continue;
-          if (tryAddLadder(r, c, h, r, c - 1, 'w')) continue;
-          if (tryAddLadder(r, c, h, r, c + 1, 'e')) continue;
-        } else if (cell === 0 && rh >= 1.35 && rh <= 5.0) {
-          const rTop = rh + ROOF_T;
-          if (RAt(r - 1, c) === 0 && m.heights[r - 1][c] <= 0.15) tryAddLadder(r, c, rTop, r - 1, c, 'n');
-          else if (RAt(r + 1, c) === 0 && m.heights[r + 1][c] <= 0.15) tryAddLadder(r, c, rTop, r + 1, c, 's');
-          else if (RAt(r, c - 1) === 0 && m.heights[r][c - 1] <= 0.15) tryAddLadder(r, c, rTop, r, c - 1, 'w');
-          else if (RAt(r, c + 1) === 0 && m.heights[r][c + 1] <= 0.15) tryAddLadder(r, c, rTop, r, c + 1, 'e');
-        }
-      }
     }
     return { ground, faces, pal, ROOF_T, ladders };
   }
@@ -1880,7 +1905,7 @@
         for (let dx = -rad; dx <= rad; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
           const cx = bx + dx, cy = by + dy;
-          if (cx > 1 && cy > 1 && cx < map.heights[0].length - 1 && cy < map.heights.length - 1 && canStepAt(cx, cy, 0, 0.24)) return [cx, cy];
+          if (cx > 1 && cy > 1 && cx < map.heights[0].length - 1 && cy < map.heights.length - 1 && canStepAt(cx, cy, z, 0.24)) return [cx, cy];
         }
       }
     }
@@ -1900,6 +1925,12 @@
         if (canStepAt(ent.x, ent.y + sy, z, radius)) ent.y += sy;
         else if (ent === player) ent.vy = 0;
       }
+    }
+    // Anti-stuck safety: if entity ever overlaps a wall or roof corner, nudge cleanly to nearest clear spot!
+    if (!canStepAt(ent.x, ent.y, z, radius)) {
+      const [rx, ry] = nearestOpenCell(ent.x, ent.y, z);
+      ent.x = rx; ent.y = ry;
+      if (ent === player) { ent.vx = 0; ent.vy = 0; }
     }
   }
 
@@ -1959,9 +1990,10 @@
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       const cx = x1 + dx * t, cy = y1 + dy * t, cz = eye1 + (eye2 - eye1) * t;
-      if (heightAt(cx, cy) > cz) return false;
+      // Ignore slight ledge lip right under feet when shooting toward someone on a roof/ladder top
+      if (heightAt(cx, cy) > cz + 0.08) return false;
       const rh = roofAt(cx, cy);
-      if (rh > 0 && zLo < rh - 0.12 && zHi > rh + 0.12) return false;
+      if (rh > 0 && cz < rh + 0.12 && cz > rh - 0.18) return false;
     }
     return true;
   }
@@ -2066,7 +2098,7 @@
   }
   if ($('context-prompt')) {
     $('context-prompt').addEventListener('click', () => {
-      if (state === 'playing' && nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder);
+      if (state === 'playing' && match.startCountdown <= 0 && nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder);
     });
   }
 
@@ -2530,13 +2562,16 @@
     for (let p = 0; p < w.pellets; p++) {
       const rayAngle = player.angle + (Math.random() - 0.5) * 2 * spreadBase;
       const dirX = Math.cos(rayAngle), dirY = Math.sin(rayAngle);
-      let wallDist = w.range, t = 0.08;
-      while (t < w.range) {
+      // True 3D pitched spark check (doesn't clip shots aimed UP/DOWN at ladder tops & roofs!)
+      const pitchTan = Math.tan(player.pitch || 0);
+      let t = 0.12;
+      while (t < Math.min(w.range, 28)) {
         const rx = player.x + dirX * t, ry = player.y + dirY * t;
-        if (heightAt(rx, ry) > player.z + 0.65) { wallDist = t; worldSparks.push({ x: rx - dirX*0.08, y: ry - dirY*0.08, z: player.z + 0.3, life: 0.24, maxLife: 0.24, color: '#fbbf24', size: 0.12 }); break; }
-        t += 0.08;
+        const rz = player.z + 0.65 + pitchTan * t;
+        if (rz < 0 || heightAt(rx, ry) > rz) { worldSparks.push({ x: rx - dirX*0.08, y: ry - dirY*0.08, z: Math.max(0.05, rz), life: 0.22, maxLife: 0.22, color: '#fbbf24', size: 0.11 }); break; }
+        t += 0.18;
       }
-      let closest = null, closestDist = wallDist, hs = false;
+      let closest = null, closestDist = w.range, hs = false;
       for (const b of bots) {
         if (b.team === (player.team || 'blue')) continue; // No friendly fire on your allied team!
         const vx = b.x - player.x, vy = b.y - player.y, proj = vx*dirX + vy*dirY;
@@ -3521,9 +3556,9 @@
       } else if (q.kind === 'ceil') {
         if (eyeZ >= q.cz + 0.01) continue;
       }
-      if (dx * fx + dy * fy + dz * fz < -3.8) continue;
+      if (dx * fx + dy * fy + dz * fz < (q.kind === 'ladder' ? -4.8 : -3.8)) continue;
       // Slight bias so window panes always draw cleanly right on top of their parent wall
-      const sortD = q.isWindow ? d2 - 0.15 : q.kind === 'roofTop' ? d2 + 0.04 : d2;
+      const sortD = q.kind === 'ladder' ? d2 - 0.42 : q.isWindow ? d2 - 0.15 : q.kind === 'roofTop' ? d2 + 0.04 : d2;
       drawList.push({ isSprite: false, q, d: sortD });
     }
 
