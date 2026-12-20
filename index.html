@@ -561,7 +561,7 @@
       </div>
       <div class="cta-row" style="justify-content:center;">
         <button class="btn-deploy" id="btn-play-again" type="button">REDEPLOY</button>
-        <button class="btn-sec" id="btn-end-menu" type="button">MAIN MENU</button>
+        <button class="btn-sec" id="btn-end-menu" type="button" style="min-height:44px;padding:10px 22px;font-weight:700;">MAIN MENU</button>
       </div>
     </div>
   </div>
@@ -2303,6 +2303,7 @@
     } else if (config.mode === 'ffa' || config.mode === 'laststand') {
       const totalHumans = isOnlineMatch ? onlineAssign.totalHumans : 1;
       const soloBots = Math.max(0, 12 - totalHumans);
+      match.lastStandTotal = totalHumans + soloBots;
       for (let i = 0; i < soloBots; i++) {
         const arch = i < 2 ? 'sniper' : (i < 4 ? 'hider' : (i < 6 ? 'def' : 'atk'));
         spawnBot('solo', map.spawns[(totalHumans + i) % map.spawns.length], BOT_NAMES_SOLO[i % BOT_NAMES_SOLO.length], arch === 'atk' ? 'atk' : 'def', arch);
@@ -2363,7 +2364,7 @@
     if (onlineState.enabled) sendNet({ type: 'pause_state', paused: false });
     updatePauseStatus();
   }
-  function returnToMenu() { state='menu'; lastMatchSummary=''; refreshDebugHud(); exitPointerLockSafe(); hud.classList.remove('active'); pauseOverlay.classList.add('hidden'); endOverlay.classList.add('hidden'); scopeOverlay.classList.remove('active'); menuOverlay.classList.remove('hidden'); padRow=5; padCol=0; if(padConnected) applyPadFocus(); updateBestLabel(); }
+  function returnToMenu() { state='menu'; slowMoTimer=0; pendingWinReason=''; lastMatchSummary=''; refreshDebugHud(); exitPointerLockSafe(); hud.classList.remove('active'); pauseOverlay.classList.add('hidden'); endOverlay.classList.add('hidden'); scopeOverlay.classList.remove('active'); menuOverlay.classList.remove('hidden'); padRow=5; padCol=0; if(padConnected) applyPadFocus(); updateBestLabel(); }
 
   function getSyncedScores() {
     return {
@@ -2450,11 +2451,42 @@
     const rSc = config.mode==='ctf' ? (match.ctfRed||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domRed||0) : (match.tdmRed||0);
     return `ROUND ${victory ? 'VICTORY' : 'DEFEAT'} • ${config.mode.toUpperCase()}\nENDED BY: ${reason}\nSCORE: BLUE ${bSc} - RED ${rSc}\nBLUE: ${blueNames.join(', ') || 'None'}\nRED: ${redNames.join(', ') || 'None'}`;
   }
+  function formatOrdinal(n) {
+    const v = Math.max(1, Math.floor(n || 1));
+    const mod100 = v % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${v}TH`;
+    const mod10 = v % 10;
+    if (mod10 === 1) return `${v}ST`;
+    if (mod10 === 2) return `${v}ND`;
+    if (mod10 === 3) return `${v}RD`;
+    return `${v}TH`;
+  }
+  function getAliveEnemyCountForEnd() {
+    const myTeamEC = player.team || 'blue';
+    let onlineAlive = 0;
+    if (onlineState.enabled) {
+      for (const [pid, pr] of onlineState.peers) {
+        if (pr.alive === false) continue;
+        const pTeam = (onlineState.assignedTeams && onlineState.assignedTeams[pid]) || pr.team || 'blue';
+        if (config.mode === 'laststand' || pTeam !== myTeamEC) onlineAlive++;
+      }
+    }
+    const botAlive = bots.filter(b => config.mode === 'laststand' ? true : b.team !== myTeamEC).length;
+    return botAlive + onlineAlive;
+  }
   function endMatch(victory, reason, opts = {}) {
     if (state === 'ended') return;
     const wasPlaying = state === 'playing';
-    state = 'ended'; player.firing = false; player.ads = false; exitPointerLockSafe(); scopeOverlay.classList.remove('active');
-    if (onlineState.enabled && !opts.fromNet && wasPlaying) {
+    state = 'ended';
+    slowMoTimer = 0; pendingWinReason = '';
+    player.firing = false; player.ads = false; player.reloading = false; player.reloadTimer = 0;
+    player.climbingLadder = false; player.ladderData = null;
+    exitPointerLockSafe();
+    scopeOverlay.classList.remove('active');
+    pauseOverlay.classList.add('hidden');
+    hud.classList.remove('active');
+    const isFfaMode = (config.mode === 'ffa' || config.mode === 'laststand');
+    if (onlineState.enabled && !opts.fromNet && !opts.noBroadcast && wasPlaying && (!isFfaMode || victory)) {
       const myT = player.team || 'blue';
       const winnerTeam = victory ? myT : (myT === 'blue' ? 'red' : 'blue');
       const payload = {
@@ -2472,16 +2504,50 @@
     bestStats.kills = Math.max(bestStats.kills, player.kills);
     store.set('bz_best', bestStats);
     const acc = player.shotsFired > 0 ? Math.round((player.shotsHit / player.shotsFired) * 100) : 0;
-    $('end-kicker').textContent = victory ? 'MISSION COMPLETE' : 'OPERATION FAILED';
-    $('end-title').textContent = victory ? 'VICTORY' : 'DEFEAT';
+    let kickerText = victory ? 'MISSION COMPLETE' : 'OPERATION FAILED';
+    let titleText = victory ? 'VICTORY' : 'DEFEAT';
+    let subText = reason;
+    if (config.mode === 'laststand') {
+      const aliveAhead = getAliveEnemyCountForEnd();
+      const place = victory ? 1 : (typeof opts.place === 'number' ? opts.place : aliveAhead + 1);
+      const total = Math.max(place, match.lastStandTotal || (1 + bots.length + (onlineState.enabled ? onlineState.peers.size : 0)));
+      const ord = formatOrdinal(place);
+      kickerText = victory ? `LAST STAND • 1 OF ${total}` : `ELIMINATED • ${ord} OF ${total}`;
+      titleText = `${ord} PLACE`;
+      if (!victory && aliveAhead > 0) subText = `You finished ${ord} out of ${total} (${aliveAhead} operator${aliveAhead === 1 ? '' : 's'} still alive).`;
+      else if (!victory) subText = `You finished ${ord} out of ${total} in Last Stand.`;
+      else subText = `1ST out of ${total} — Last operator standing!`;
+    } else if (config.mode === 'elim') {
+      if (!victory) {
+        const enemiesLeft = getAliveEnemyCountForEnd();
+        kickerText = 'SEARCH & ELIM • ELIMINATED';
+        titleText = 'ELIMINATED';
+        subText = enemiesLeft > 0 ? `You were eliminated — ${enemiesLeft} enem${enemiesLeft === 1 ? 'y' : 'ies'} remained.` : reason;
+      } else {
+        kickerText = 'SEARCH & ELIM • VICTORY';
+      }
+    } else if (config.mode === 'waves') {
+      const w = match.wave || 1;
+      if (!victory) {
+        kickerText = 'WAVE OPS • OUT OF LIVES';
+        titleText = `WAVE ${w} / 6`;
+        subText = `Eliminated on Wave ${w} of 6 — all 3 lives used.`;
+      } else {
+        kickerText = 'WAVE OPS • COMPLETE';
+      }
+    }
+    $('end-kicker').textContent = kickerText;
+    $('end-title').textContent = titleText;
     $('end-title').style.background = victory ? 'linear-gradient(90deg, #34d399, #fbbf24)' : 'linear-gradient(90deg, #f87171, #f59e0b)';
     $('end-title').style.webkitBackgroundClip = 'text'; $('end-title').style.backgroundClip = 'text';
-    $('end-sub').textContent = reason;
+    $('end-sub').textContent = subText;
     $('e-kills').textContent = player.kills; $('e-hs').textContent = player.headshots; $('e-acc').textContent = acc + '%';
     $('e-deaths').textContent = player.deaths; $('e-streak').textContent = player.maxStreak; $('e-score').textContent = player.score;
-    lastMatchSummary = buildRoundSummary(victory, reason);
+    lastMatchSummary = buildRoundSummary(victory, subText);
     refreshDebugHud();
-    endOverlay.classList.remove('hidden'); padRow=0; padCol=0; if(padConnected) applyPadFocus();
+    endOverlay.classList.remove('hidden');
+    if (typeof updatePhoneControls === 'function') updatePhoneControls();
+    padRow = 0; padCol = 0; if (padConnected) applyPadFocus();
   }
 
   function addKillFeed(text, headshot=false, ally=false) {
@@ -2711,7 +2777,15 @@
   function checkWinConditions() {
     if (slowMoTimer > 0 || state !== 'playing') return;
     const myTeamWC = player.team || 'blue';
-    const hostiles = bots.filter(b => b.team !== myTeamWC).length;
+    let onlineHostiles = 0;
+    if (onlineState.enabled) {
+      for (const [pid, pr] of onlineState.peers) {
+        if (pr.alive === false) continue;
+        const pTeam = (onlineState.assignedTeams && onlineState.assignedTeams[pid]) || pr.team || 'blue';
+        if (config.mode === 'laststand' || pTeam !== myTeamWC) onlineHostiles++;
+      }
+    }
+    const hostiles = bots.filter(b => (config.mode === 'laststand' ? true : b.team !== myTeamWC)).length + onlineHostiles;
     if (config.mode === 'laststand') {
       if (hostiles === 0) { slowMoTimer = 1.0; pendingWinReason = 'Last operator standing! Everyone eliminated.'; showMedal('VICTORY ROYALE', 'LAST STAND WINNER'); }
     } else if (config.mode === 'elim') {
@@ -2761,10 +2835,19 @@
     if (fromX !== null && fromY !== null) dmgIndicators.push({ angle: Math.atan2(fromY - player.y, fromX - player.x) - player.angle, life: 0.75, maxLife: 0.75 });
     if (player.hp <= 0) {
       player.deaths++; player.streak = 0; dropFlagsHeldBy(player);
-      if (config.mode === 'elim' || config.mode === 'laststand') { endMatch(false, `Eliminated (${config.mode === 'laststand' ? 'Last Stand' : 'Search & Elim'} — no respawns).`); return; }
+      if (config.mode === 'elim' || config.mode === 'laststand') {
+        if (onlineState.enabled) sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: 0, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: false, paused: false });
+        const aliveAhead = getAliveEnemyCountForEnd();
+        endMatch(false, `Eliminated (${config.mode === 'laststand' ? 'Last Stand' : 'Search & Elim'} — no respawns).`, { noBroadcast: true, place: aliveAhead + 1 });
+        return;
+      }
       if (config.mode === 'waves') {
         match.lives = Math.max(0, (match.lives != null ? match.lives : 3) - 1);
-        if (match.lives <= 0) { endMatch(false, `Out of lives in Wave Ops (reached Wave ${match.wave} / 6). Restart to try again.`); return; }
+        if (match.lives <= 0) {
+          if (onlineState.enabled) sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: 0, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: false, paused: false });
+          endMatch(false, `Out of lives in Wave Ops (reached Wave ${match.wave} / 6).`, { noBroadcast: true });
+          return;
+        }
       }
       if (config.mode === 'tdm') {
         if ((player.team || 'blue') === 'blue') match.tdmRed = (match.tdmRed || 0) + 1;
@@ -3508,9 +3591,11 @@
       onlineState.syncTimer -= dt;
       if (onlineState.syncTimer <= 0) {
         onlineState.syncTimer = 0.08;
-        sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: player.hp > 0, paused: state === 'paused' });
+        sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: player.hp > 0 && state !== 'ended', paused: state === 'paused' });
         const now = performance.now();
-        for (const [id, peer] of onlineState.peers) if (now - peer.lastSeen > 6000) onlineState.peers.delete(id);
+        let droppedAny = false;
+        for (const [id, peer] of onlineState.peers) if (now - peer.lastSeen > 6000) { onlineState.peers.delete(id); droppedAny = true; }
+        if (droppedAny && state === 'playing' && (config.mode === 'laststand' || config.mode === 'elim')) checkWinConditions();
         updateOnlineRoster();
         scoreSyncTimer += dt;
         if (scoreSyncTimer >= 0.6) { scoreSyncTimer = 0; if (isMatchHost()) broadcastScores(); }
@@ -3946,7 +4031,11 @@
     else if (config.mode==='dom') { $('val-p1').textContent=match.domBlue; $('val-mid').textContent=`${allies}v${enemies}`; $('val-p2').textContent=match.domRed; }
     else if (config.mode==='hardpoint') { $('val-p1').textContent=match.domBlue; $('val-mid').textContent=`${Math.ceil(match.hpTimer||0)}s`; $('val-p2').textContent=match.domRed; }
     else if (config.mode==='elim') { $('val-p1').textContent=allies; $('val-mid').textContent='ELIM'; $('val-p2').textContent=enemies; }
-    else if (config.mode==='laststand') { $('val-p1').textContent=player.kills; $('val-mid').textContent=enemies+1; $('val-p2').textContent=enemies; }
+    else if (config.mode==='laststand') {
+      let alivePeers = 0;
+      if (onlineState.enabled) for (const pr of onlineState.peers.values()) if (pr.alive !== false) alivePeers++;
+      $('val-p1').textContent=player.kills; $('val-mid').textContent=enemies+alivePeers+1; $('val-p2').textContent=enemies+alivePeers;
+    }
     else { $('val-p1').textContent=player.kills; $('val-mid').textContent=`W${match.wave} ♥${match.lives != null ? match.lives : 3}`; $('val-p2').textContent=enemies; }
     $('streak-uav').classList.toggle('ready', player.uavReady); $('streak-air').classList.toggle('ready', player.airReady); $('streak-jug').classList.toggle('ready', player.jugReady);
   }
@@ -4458,6 +4547,7 @@
       onlineState.peers.delete(msg.sender);
       onlineState.mmPool.delete(msg.sender);
       updateOnlineRoster();
+      if (state === 'playing' && (config.mode === 'laststand' || config.mode === 'elim')) checkWinConditions();
       if (onlineState.mmActive && onlineState.mmPhase === 'searching') renderMatchmakingList();
       return;
     }
@@ -4477,6 +4567,7 @@
       if (msg.scores) applySyncedScores(msg.scores);
       if (state === 'playing') {
         const isFfa = config.mode === 'ffa' || config.mode === 'laststand';
+        if (isFfa && !msg.winnerId) return;
         const iWon = isFfa ? (msg.winnerId === onlineState.myId) : ((player.team || 'blue') === msg.winnerTeam);
         endMatch(iWon, msg.reason || (iWon ? 'Your team won!' : 'Enemy team won.'), { fromNet: true });
       }
@@ -4553,6 +4644,7 @@
         onlineState.mmPool.set(msg.sender, { id: msg.sender, name: msg.name || 'PLAYER', device: msg.device || 'PC', lastSeen: performance.now() });
         renderMatchmakingList();
       }
+      if (msg.alive === false && (config.mode === 'laststand' || config.mode === 'elim') && state === 'playing') checkWinConditions();
       updateOnlineRoster();
     }
   }
@@ -4581,7 +4673,7 @@
           onlineState.wsConnected = true;
           $('online-status').textContent = `ONLINE • CONNECTED (${onlineState.room}) • Phones & computers ready!`;
           sendNet({ type: 'mm_join', name: onlineState.myName, device: onlineState.device, mode: config.mode, mapKey: config.mapKey, diff: config.diff });
-          sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, paused: state === 'paused' });
+          sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: player.hp > 0 && state !== 'ended', paused: state === 'paused' });
         };
         ws.onmessage = (e) => { try { handleNetMsg(JSON.parse(e.data)); } catch {} };
         ws.onclose = () => {
