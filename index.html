@@ -5246,14 +5246,35 @@
     }
   };
   const isHttpHost = /^https?:$/i.test(location.protocol);
-  if (isHttpHost && menuAudio) { menuAudio.src = 'menu_theme.mp4'; try { menuAudio.load(); } catch {} }
+  const musicCandidates = ['menu_theme.mp4', 'menu_theme.m4a', 'menu_theme.mp3'];
+  let musicCandIdx = 0;
+  if (isHttpHost && menuAudio) { menuAudio.src = musicCandidates[0]; try { menuAudio.load(); } catch {} }
   if (isHttpHost && introVid) { introVid.src = 'intro.mp4'; try { introVid.load(); } catch {} }
   if (menuAudio) {
-    menuAudio.addEventListener('error', () => { menuMusicMissing = true; updateMusicBtn(); });
+    menuAudio.addEventListener('error', () => {
+      if (isHttpHost && musicCandIdx + 1 < musicCandidates.length) {
+        musicCandIdx++;
+        menuAudio.src = musicCandidates[musicCandIdx];
+        try { menuAudio.load(); } catch {}
+        return;
+      }
+      menuMusicMissing = true;
+      updateMusicBtn();
+    });
     menuAudio.addEventListener('playing', updateMusicBtn);
     menuAudio.addEventListener('pause', updateMusicBtn);
   }
   if (btnMenuMusic) btnMenuMusic.addEventListener('click', () => {
+    if (menuMusicMissing && isHttpHost && menuAudio) {
+      menuMusicMissing = false;
+      musicCandIdx = 0;
+      menuAudio.src = musicCandidates[0] + '?r=' + Date.now();
+      try { menuAudio.load(); } catch {}
+      menuMusicOn = true;
+      store.set('bz_menu_music', true);
+      syncMenuMusic();
+      return;
+    }
     menuMusicOn = !menuMusicOn;
     store.set('bz_menu_music', menuMusicOn);
     updateMusicBtn();
