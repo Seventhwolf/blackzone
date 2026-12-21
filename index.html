@@ -438,7 +438,7 @@
           <div class="pill-row" id="map-pills">
             <button class="pill active" data-val="dust" type="button">Dust Towers</button>
             <button class="pill" data-val="yard" type="button">Crane Yard</button>
-            <button class="pill" data-val="killhouse" type="button">Killtower</button>
+            <button class="pill" data-val="killhouse" type="button">Spire Tower</button>
             <button class="pill" data-val="snow" type="button">Snow Base</button>
             <button class="pill" data-val="jungle" type="button">Jungle Ruins</button>
             <button class="pill" data-val="neon" type="button">Neon City</button>
@@ -1064,12 +1064,34 @@
       buildHouse(29, 3, 8, 8, 2, 1.68, [[29,5],[29,6],[29,7],[33,10],[34,10]]);
       buildHouse(29, 29, 8, 8, 2, 1.68, [[29,31],[29,32],[29,33],[33,29],[34,29]]);
 
-      // Central 3-Story Tactical Killtower!
-      rect(14, 14, 12, 12, 7, 1.0);
-      rect(16, 16, 8, 8, 7, 2.0);
-      rect(18, 18, 4, 4, 7, 3.2);
-      // Center tall radar spire pillar inside tower
-      setCell(19, 19, 6, 5.2); setCell(20, 20, 6, 5.2);
+      // GIANT 3X TALLER THICK Central Killtower (18.6m tall!) with mantleable spiral ledges every ~1.0m!
+      // Solid thick central skyscraper core (6×6 rising 16.5m) + sniper crown deck (18.6m)
+      rect(17, 17, 6, 6, 7, 16.5);
+      rect(18, 18, 4, 4, 6, 17.6);
+      setCell(19, 19, 6, 18.6); setCell(20, 19, 6, 18.6); setCell(19, 20, 6, 18.6); setCell(20, 20, 6, 18.6);
+      // Lower massive stepped foundation skirt (mantleable base)
+      rect(14, 14, 12, 12, 7, 0.9);
+      rect(15, 15, 10, 10, 7, 1.8);
+      // 16 outer mantleable spiral climbing ledges wrapping around the thick 6×6 core up to 16.5m!
+      const spiralCoords = [
+        [16,16],[17,16],[18,16],[19,16],[20,16],[21,16],[22,16],[23,16],
+        [23,17],[23,18],[23,19],[23,20],[23,21],[23,22],[23,23],
+        [22,23],[21,23],[20,23],[19,23],[18,23],[17,23],[16,23],
+        [16,22],[16,21],[16,20],[16,19],[16,18],[16,17]
+      ];
+      // Build 18 clean mantleable steps climbing smoothly around the perimeter (every cell jumps <= 1.0m!)
+      for (let i = 0; i < 16; i++) {
+        const idx = i % spiralCoords.length;
+        const [sx, sy] = spiralCoords[idx];
+        const sz = +(1.8 + (i + 1) * 0.92).toFixed(2);
+        setCell(sx, sy, 7, Math.min(16.5, sz));
+      }
+      // Second inner spiral pass for extra wide footing & alternate climb paths
+      for (let i = 16; i < 28; i++) {
+        const [sx, sy] = spiralCoords[i];
+        const sz = +(1.8 + ((i - 16) + 1) * 1.15).toFixed(2);
+        setCell(sx, sy, 7, Math.min(16.5, sz));
+      }
 
       // Step ladders up all 4 faces
       buildStairs(11, 19, 1, 0, 3, 0.45, 0.35, 3);
@@ -1087,7 +1109,7 @@
       rect(19, 10, 2, 1, 4, 0.65); rect(19, 29, 2, 1, 4, 0.65);
 
       return {
-        name: 'KILLTOWER',
+        name: 'SPIRE TOWER',
         skyTop: '#0d1016', skyBot: '#29323d',
         floorTop: '#54514b', floorBot: '#262421',
         ceilTop: '#1b1d21', ceilBot: '#2a2d33',
@@ -1299,6 +1321,27 @@
       pushQuad(faces, [[x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1]], shadeHex(col, sideShade*0.86), '', kind, x0, (y0+y1)*0.5, (z0+z1)*0.5, false, [-1,0,0]);
       pushQuad(faces, [[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]], shadeHex(col, sideShade*0.96), '', kind, x1, (y0+y1)*0.5, (z0+z1)*0.5, false, [1,0,0]);
     };
+    // Smooth/round 3D cylinder helper for house columns, pipes, vents & round rooftop gear
+    const addCyl = (cx, cy, z0, z1, rBot, rTop, col, kind='trim', segs=8) => {
+      const topPts = [];
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const am = (a0 + a1) * 0.5;
+        const nx = Math.cos(am), ny = Math.sin(am);
+        const sh = 0.86 + 0.22 * Math.max(0, Math.cos(am - 0.65));
+        pushQuad(faces, [
+          [cx + c0 * rBot, cy + s0 * rBot, z0],
+          [cx + c1 * rBot, cy + s1 * rBot, z0],
+          [cx + c1 * rTop, cy + s1 * rTop, z1],
+          [cx + c0 * rTop, cy + s0 * rTop, z1]
+        ], shadeHex(col, sh), '', kind, cx + nx * (rBot+rTop)*0.5, cy + ny * (rBot+rTop)*0.5, (z0+z1)*0.5, false, [nx, ny, 0.08]);
+        topPts.push([cx + c0 * rTop, cy + s0 * rTop, z1]);
+      }
+      if (topPts.length >= 3) pushQuad(faces, topPts, shadeHex(col, 1.12), '', kind, cx, cy, z1, false, [0,0,1]);
+    };
     const isNeon = m.palette === 'neon';
     const trimTone = m.palette === 'dust' ? 0.72 : m.palette === 'snow' ? 0.80 : m.palette === 'jungle' ? 0.68 : 0.75;
     const metalCol = m.palette === 'dust' ? '#5e5346' : m.palette === 'snow' ? '#64748b' : m.palette === 'neon' ? '#1e293b' : m.palette === 'jungle' ? '#3f4a3c' : '#475569';
@@ -1314,13 +1357,14 @@
         const base = colFor(cell);
         const nH = HAt(r-1, c), sH = HAt(r+1, c), wH = HAt(r, c-1), eH = HAt(r, c+1);
         const expN = h > nH + 0.01, expS = h > sH + 0.01, expW = h > wH + 0.01, expE = h > eH + 0.01;
-        const tall = h >= 2.2 && h < 6.4;
+        const isOuter = (r === 0 || c === 0 || r === N - 1 || c === N - 1);
+        const tall = h >= 2.2 && !isOuter;
 
         // Solid sunlit rooftop slab
         pushQuad(faces, [[c,r,h],[c+1,r,h],[c+1,r+1,h],[c,r+1,h]], shadeHex(base, 1.14), '', 'top', c+0.5, r+0.5, h);
 
         // Baked directional cast ground shadow (subtle crisp shadow falling onto ground next to every exposed structure)
-        if (h >= 0.8 && h < 6.4 && (expW || expN || nH <= 0.1 || wH <= 0.1)) {
+        if (h >= 0.8 && !isOuter && (expW || expN || nH <= 0.1 || wH <= 0.1)) {
           const sx = Math.min(4.8, h * 0.92) * shX;
           const sy = Math.min(3.4, h * 0.92) * shY;
           if (wH <= 0.1) {
@@ -1332,7 +1376,7 @@
         }
 
         // Architectural 3D roof cornice + low tactical parapet walls on taller buildings
-        if (h >= 2.5 && h < 6.4) {
+        if (h >= 2.5 && !isOuter) {
           const capCol = shadeHex(base, trimTone * 1.18);
           const capH = 0.22, capO = 0.09;
           if (expN) pushQuad(faces, [[c-capO,r-capO,h],[c+1+capO,r-capO,h],[c+1+capO,r-capO,h-capH],[c-capO,r-capO,h-capH]], capCol, '', 'trim', c+0.5, r-capO, h-capH*0.5);
@@ -1344,36 +1388,41 @@
           if (expS) pushQuad(faces, [[c,r+1,h-capH],[c+1,r+1,h-capH],[c+1+capO,r+1+capO,h-capH],[c-capO,r+1+capO,h-capH]], shadeHex(base, 0.45), '', 'trim', c+0.5, r+1+capO*0.5, h-capH);
           if (expW) pushQuad(faces, [[c-capO,r-capO,h-capH],[c,r,h-capH],[c,r+1,h-capH],[c-capO,r+1+capO,h-capH]], shadeHex(base, 0.45), '', 'trim', c-capO*0.5, r+0.5, h-capH);
           if (expE) pushQuad(faces, [[c+1,r,h-capH],[c+1+capO,r-capO,h-capH],[c+1+capO,r+1+capO,h-capH],[c+1,r+1,h-capH]], shadeHex(base, 0.45), '', 'trim', c+1+capO*0.5, r+0.5, h-capH);
-          // Tactical rooftop parapet rim (breaks up flat box silhouettes!)
+          // Tactical rooftop parapet rim + beveled stone coping cap (smooth-edged top molding!)
           const pH = 0.30, pT = 0.14;
           const pCol = shadeHex(base, 0.94);
-          if (expN) addBox(c, r, h, c+1, r+pT, h+pH, pCol, 'trim', 1.15, 0.85);
-          if (expS) addBox(c, r+1-pT, h, c+1, r+1, h+pH, pCol, 'trim', 1.15, 0.85);
-          if (expW) addBox(c, r, h, c+pT, r+1, h+pH, pCol, 'trim', 1.15, 0.85);
-          if (expE) addBox(c+1-pT, r, h, c+1, r+1, h+pH, pCol, 'trim', 1.15, 0.85);
+          const copeCol = shadeHex(base, 1.16);
+          if (expN) { addBox(c, r, h, c+1, r+pT, h+pH, pCol, 'trim', 1.15, 0.85); addBox(c-0.02, r-0.03, h+pH, c+1.02, r+pT+0.03, h+pH+0.07, copeCol, 'trim', 1.18, 0.90); }
+          if (expS) { addBox(c, r+1-pT, h, c+1, r+1, h+pH, pCol, 'trim', 1.15, 0.85); addBox(c-0.02, r+1-pT-0.03, h+pH, c+1.02, r+1+0.03, h+pH+0.07, copeCol, 'trim', 1.18, 0.90); }
+          if (expW) { addBox(c, r, h, c+pT, r+1, h+pH, pCol, 'trim', 1.15, 0.85); addBox(c-0.03, r-0.02, h+pH, c+pT+0.03, r+1.02, h+pH+0.07, copeCol, 'trim', 1.18, 0.90); }
+          if (expE) { addBox(c+1-pT, r, h, c+1, r+1, h+pH, pCol, 'trim', 1.15, 0.85); addBox(c+1-pT-0.03, r-0.02, h+pH, c+1.03, r+1.02, h+pH+0.07, copeCol, 'trim', 1.18, 0.90); }
         }
 
-        // Structural 3D corner pilasters (real protruding columns at building corners!)
+        // Smooth rounded 3D corner columns (no harsh 90° box corners on houses!)
         if (tall) {
           const pCol = shadeHex(base, trimTone);
-          const pw = 0.14, po = 0.045;
-          if (expN && expW) addBox(c-po, r-po, 0.01, c+pw, r+pw, h+0.04, pCol, 'trim', 1.12, 0.86);
-          if (expN && expE) addBox(c+1-pw, r-po, 0.01, c+1+po, r+pw, h+0.04, pCol, 'trim', 1.12, 0.86);
-          if (expS && expW) addBox(c-po, r+1-pw, 0.01, c+pw, r+1+po, h+0.04, pCol, 'trim', 1.12, 0.86);
-          if (expS && expE) addBox(c+1-pw, r+1-pw, 0.01, c+1+po, r+1+po, h+0.04, pCol, 'trim', 1.12, 0.86);
+          const colR = 0.115;
+          if (expN && expW) addCyl(c+0.03, r+0.03, 0.01, h+0.05, colR*1.08, colR, pCol, 'trim', 8);
+          if (expN && expE) addCyl(c+0.97, r+0.03, 0.01, h+0.05, colR*1.08, colR, pCol, 'trim', 8);
+          if (expS && expW) addCyl(c+0.03, r+0.97, 0.01, h+0.05, colR*1.08, colR, pCol, 'trim', 8);
+          if (expS && expE) addCyl(c+0.97, r+0.97, 0.01, h+0.05, colR*1.08, colR, pCol, 'trim', 8);
         }
 
-        // Deterministic 3D rooftop props (AC HVAC units, vents, crates, comms masts)
+        // Deterministic 3D rooftop props (beveled HVAC + round fan shroud, round vent stacks & round comms masts)
         const propHash = ((r * 73 + c * 197) ^ (r * c * 31)) & 255;
-        if (h >= 2.8 && h < 6.4 && !expN && !expS && !expW && !expE) {
+        if (h >= 2.8 && !isOuter && !expN && !expS && !expW && !expE) {
           if (propHash < 18) {
-            // HVAC / AC unit box
-            addBox(c+0.18, r+0.20, h, c+0.82, r+0.78, h+0.54, metalCol, 'trim', 1.18, 0.82);
-            addBox(c+0.30, r+0.32, h+0.54, c+0.70, r+0.66, h+0.62, shadeHex(metalCol, 0.65), 'trim', 1.0, 0.7);
+            // HVAC / AC unit housing + smooth rounded fan shroud drum
+            addBox(c+0.18, r+0.20, h, c+0.82, r+0.78, h+0.52, metalCol, 'trim', 1.16, 0.84);
+            addCyl(c+0.50, r+0.49, h+0.52, h+0.64, 0.21, 0.19, shadeHex(metalCol, 0.72), 'trim', 10);
+          } else if (propHash >= 18 && propHash < 32) {
+            // Smooth round rooftop exhaust vent pipe + conical rain cap
+            addCyl(c+0.50, r+0.50, h, h+0.78, 0.11, 0.10, shadeHex(metalCol, 1.08), 'trim', 8);
+            addCyl(c+0.50, r+0.50, h+0.78, h+0.90, 0.19, 0.04, shadeHex(metalCol, 0.82), 'trim', 8);
           } else if (propHash >= 240) {
-            // Radio / tactical comms antenna mast
-            addBox(c+0.44, r+0.44, h, c+0.56, r+0.56, h+2.6, metalCol, 'trim', 1.15, 0.80);
-            addBox(c+0.24, r+0.46, h+2.1, c+0.76, r+0.54, h+2.18, metalCol, 'trim', 1.15, 0.80);
+            // Smooth round tactical comms antenna mast + crossbars
+            addCyl(c+0.50, r+0.50, h, h+2.65, 0.068, 0.042, metalCol, 'trim', 8);
+            addBox(c+0.24, r+0.47, h+2.10, c+0.76, r+0.53, h+2.16, metalCol, 'trim', 1.15, 0.80);
           }
         }
 
@@ -1523,6 +1572,7 @@
       ladderCands.sort((a, b) => b.prio - a.prio || ((a.r * 11 + a.c * 17) % 23) - ((b.r * 11 + b.c * 17) % 23));
     }
     const ladders = [];
+    const solidProps = []; // Solid 3D colliders (trees, stumps, fallen logs, crane base, extra buildings)
     for (const cand of ladderCands) {
       if (ladders.length >= lStyle.max) break;
       const wxC = cand.c + 0.5, wyC = cand.r + 0.5;
@@ -1563,7 +1613,418 @@
         side, nx, ny, style: lStyle.style
       });
     }
-    return { ground, faces, pal, ROOF_T, ladders };
+    // === 5) ICONIC LANDMARKS & GROUNDED BIOME DETAILS ===
+    const addBeam = (p0, p1, halfW, col, kind='trim') => {
+      // 3D oriented steel strut/cable/branch box connecting p0 -> p1
+      const dx = p1[0]-p0[0], dy = p1[1]-p0[1], dz = p1[2]-p0[2];
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 0.02) return;
+      const ux = dx/len, uy = dy/len, uz = dz/len;
+      let ax = 0, ay = 0, az = 1;
+      if (Math.abs(uz) > 0.92) { ax = 1; az = 0; }
+      let rx = uy*az - uz*ay, ry = uz*ax - ux*az, rz = ux*ay - uy*ax;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      rx = (rx/rl)*halfW; ry = (ry/rl)*halfW; rz = (rz/rl)*halfW;
+      let bx = uy*rz - uz*ry, by = uz*rx - ux*rz, bz = ux*ry - uy*rx;
+      const bl = Math.hypot(bx, by, bz) || 1;
+      bx = (bx/bl)*halfW; by = (by/bl)*halfW; bz = (bz/bl)*halfW;
+      const v = (p, sx, sy) => [p[0]+rx*sx+bx*sy, p[1]+ry*sx+by*sy, p[2]+rz*sx+bz*sy];
+      const a0=v(p0,-1,-1), a1=v(p0,1,-1), a2=v(p0,1,1), a3=v(p0,-1,1);
+      const b0=v(p1,-1,-1), b1=v(p1,1,-1), b2=v(p1,1,1), b3=v(p1,-1,1);
+      pushQuad(faces, [a0,a1,b1,b0], shadeHex(col, 0.92), '', kind, (p0[0]+p1[0])*0.5, (p0[1]+p1[1])*0.5, (p0[2]+p1[2])*0.5);
+      pushQuad(faces, [a1,a2,b2,b1], shadeHex(col, 1.08), '', kind, (p0[0]+p1[0])*0.5, (p0[1]+p1[1])*0.5, (p0[2]+p1[2])*0.5);
+      pushQuad(faces, [a2,a3,b3,b2], shadeHex(col, 0.78), '', kind, (p0[0]+p1[0])*0.5, (p0[1]+p1[1])*0.5, (p0[2]+p1[2])*0.5);
+      pushQuad(faces, [a3,a0,b0,b3], shadeHex(col, 0.88), '', kind, (p0[0]+p1[0])*0.5, (p0[1]+p1[1])*0.5, (p0[2]+p1[2])*0.5);
+    };
+    const isClearOpen = (cx, cy, rad) => {
+      const r0 = Math.max(2, Math.floor(cy - rad)), r1 = Math.min(N - 3, Math.ceil(cy + rad));
+      const c0 = Math.max(2, Math.floor(cx - rad)), c1 = Math.min(N - 3, Math.ceil(cx + rad));
+      for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) {
+        if (m.heights[rr][cc] > 0.12) return false;
+      }
+      const spList = [...(m.spawnsBlue||[]), ...(m.spawnsRed||[]), ...(m.flags||[]).map(f=>[f.x,f.y])];
+      for (const s of spList) if (Math.hypot(s[0]-cx, s[1]-cy) < rad + 3.2) return false;
+      return true;
+    };
+
+    // 5A) KILL TOWERS (killhouse): 3X TALLER 18.6m Skyscraper Killtower w/ massive steel corner columns, cross-bracing & beacon mast!
+    if (m.palette === 'killhouse') {
+      const kc = N * 0.5;
+      const tierCol = '#eab308';
+      // 4 massive rounded steel/concrete corner anchor columns rising 16.6m up the skyscraper core
+      for (const [ox, oy] of [[-3.15,-3.15],[3.15,-3.15],[-3.15,3.15],[3.15,3.15]]) {
+        addCyl(kc+ox, kc+oy, 0.0, 16.6, 0.44, 0.34, '#334155', 'trim', 8);
+        addCyl(kc+ox, kc+oy, 0.0, 1.2, 0.62, 0.50, '#1e293b', 'trim', 8);
+        addCyl(kc+ox, kc+oy, 16.6, 17.05, 0.46, 0.28, tierCol, 'trim', 8);
+      }
+      // Structural steel horizontal band collars every 3.3m wrapping the thick 18.6m tower
+      for (let hz = 3.3; hz <= 16.5; hz += 3.3) {
+        addBox(kc - 3.35, kc - 3.35, hz - 0.18, kc + 3.35, kc - 2.95, hz + 0.18, '#1e293b', 'trim', 1.1, 0.85);
+        addBox(kc - 3.35, kc + 2.95, hz - 0.18, kc + 3.35, kc + 3.35, hz + 0.18, '#1e293b', 'trim', 1.1, 0.85);
+        addBox(kc - 3.35, kc - 3.35, hz - 0.18, kc - 2.95, kc + 3.35, hz + 0.18, '#1e293b', 'trim', 1.1, 0.85);
+        addBox(kc + 2.95, kc - 3.35, hz - 0.18, kc + 3.35, kc + 3.35, hz + 0.18, '#1e293b', 'trim', 1.1, 0.85);
+      }
+      // Outer base hazard mantle strips at z=0.9m and z=1.8m
+      for (let t = 0; t < 2; t++) {
+        const half = 6 - t;
+        const z = 0.9 * (t + 1);
+        const stripW = 0.12;
+        addBox(kc - half, kc - half - 0.02, z - 0.14, kc + half, kc - half + stripW, z + 0.02, tierCol, 'trim', 1.15, 0.9);
+        addBox(kc - half, kc + half - stripW, z - 0.14, kc + half, kc + half + 0.02, z + 0.02, tierCol, 'trim', 1.15, 0.9);
+        addBox(kc - half - 0.02, kc - half, z - 0.14, kc - half + stripW, kc + half, z + 0.02, tierCol, 'trim', 1.15, 0.9);
+        addBox(kc + half - stripW, kc - half, z - 0.14, kc + half + 0.02, kc + half, z + 0.02, tierCol, 'trim', 1.15, 0.9);
+      }
+      // Tall yellow edge collar marking the 18.6m sniper crown deck
+      addBox(kc - 1.1, kc - 1.1, 18.42, kc + 1.1, kc + 1.1, 18.62, tierCol, 'trim', 1.15, 0.9);
+      // Sky-high steel radar beacon mast towering to 24.2m!
+      addCyl(kc, kc, 18.6, 23.6, 0.22, 0.12, '#475569', 'trim', 8);
+      addCyl(kc, kc, 23.6, 24.2, 0.42, 0.20, '#ef4444', 'trim', 8);
+      addBox(kc - 1.4, kc - 0.08, 21.8, kc + 1.4, kc + 0.08, 21.98, '#64748b', 'trim', 1.1, 0.85);
+    }
+
+    // 5B) JUNGLE RUINS (jungle): Well-built intact jungle trees & destroyed fallen jungle trees!
+    if (m.palette === 'jungle') {
+      let placedIntact = 0, placedBroken = 0;
+      for (let r = 8; r < N - 8; r += 6) {
+        for (let c = 8; c < N - 8; c += 6) {
+          const jh = ((r * 131 + c * 97) ^ (r * c * 17)) & 255;
+          const tx = c + 0.5 + ((jh % 5) - 2) * 0.45;
+          const ty = r + 0.5 + (((jh >> 3) % 5) - 2) * 0.45;
+          if (!isClearOpen(tx, ty, 1.35)) continue;
+          if (placedIntact < 22 && jh < 150) {
+            placedIntact++;
+            const th = 5.2 + (jh % 5) * 0.65;
+            const leanX = (((jh >> 2) % 7) - 3) * 0.09;
+            const leanY = (((jh >> 4) % 7) - 3) * 0.09;
+            // Flared jungle root buttresses
+            for (let ri = 0; ri < 4; ri++) {
+              const ra = (ri * Math.PI * 0.5) + (jh % 6) * 0.2;
+              addBeam([tx + Math.cos(ra)*0.85, ty + Math.sin(ra)*0.85, 0.0], [tx + Math.cos(ra)*0.18, ty + Math.sin(ra)*0.18, 1.4], 0.14, '#4a321f', 'trim');
+            }
+            // Thick rounded tapered bark trunk (lower + upper leaning segment)
+            const midZ = th * 0.52;
+            addCyl(tx, ty, 0.0, midZ, 0.46, 0.34, '#5c3d28', 'trim', 8);
+            solidProps.push({ t: 'cyl', x: tx, y: ty, z0: 0, z1: th, r: 0.48 });
+            addCyl(tx + leanX*0.5, ty + leanY*0.5, midZ - 0.15, th, 0.34, 0.22, '#6b472f', 'trim', 8);
+            // Spreading wooden canopy branches
+            const topX = tx + leanX, topY = ty + leanY;
+            for (let bi = 0; bi < 4; bi++) {
+              const ba = (bi * Math.PI * 0.5) + (jh % 7) * 0.35;
+              const bx = topX + Math.cos(ba) * 2.1, by = topY + Math.sin(ba) * 2.1;
+              addBeam([topX, topY, th - 0.9], [bx, by, th + 0.15], 0.13, '#523622', 'trim');
+              // Lush tropical outer leaf cluster
+              addCyl(bx, by, th - 0.15, th + 0.55, 1.45, 0.95, bi % 2 === 0 ? '#166534' : '#15803d', 'trim', 8);
+            }
+            // Layered central tropical crown dome
+            addCyl(topX, topY, th - 0.2, th + 0.85, 2.35, 1.65, '#14532d', 'trim', 10);
+            addCyl(topX, topY, th + 0.65, th + 1.45, 1.75, 0.72, '#22c55e', 'trim', 8);
+          } else if (placedBroken < 12 && jh >= 150) {
+            placedBroken++;
+            const stumpH = 1.6 + (jh % 4) * 0.55;
+            const fa = ((jh % 8) / 8) * Math.PI * 2;
+            // Broken jagged stump + pale splintered heartwood shards pointing up
+            addCyl(tx, ty, 0.0, stumpH, 0.44, 0.36, '#4a321f', 'trim', 8);
+            solidProps.push({ t: 'cyl', x: tx, y: ty, z0: 0, z1: stumpH + 0.3, r: 0.45 });
+            addCyl(tx, ty, stumpH - 0.12, stumpH + 0.25, 0.30, 0.16, '#b48a64', 'trim', 6);
+            for (let si = 0; si < 3; si++) {
+              const sa = fa + si * 2.1;
+              addBeam([tx + Math.cos(sa)*0.22, ty + Math.sin(sa)*0.22, stumpH - 0.1], [tx + Math.cos(sa)*0.26, ty + Math.sin(sa)*0.26, stumpH + 0.65 + (si%2)*0.25], 0.06, '#d6b28a', 'trim');
+            }
+            // Fallen moss-covered jungle log resting on ground nearby
+            const lx0 = tx + Math.cos(fa)*0.75, ly0 = ty + Math.sin(fa)*0.75;
+            const lx1 = tx + Math.cos(fa)*4.4, ly1 = ty + Math.sin(fa)*4.4;
+            addBeam([lx0, ly0, 0.26], [lx1, ly1, 0.22], 0.28, '#4a321f', 'trim');
+            solidProps.push({ t: 'seg', x0: lx0, y0: ly0, x1: lx1, y1: ly1, z0: 0, z1: 0.58, r: 0.32 });
+            addBeam([lx0 + Math.cos(fa)*0.6, ly0 + Math.sin(fa)*0.6, 0.52], [lx1 - Math.cos(fa)*0.8, ly1 - Math.sin(fa)*0.8, 0.48], 0.16, '#166534', 'trim');
+          }
+        }
+      }
+    }
+
+    // 5C) CRANE YARD (yard): GIANT Partially-Taken-Apart Industrial Tower Crane + Full-Height Climbable Ladder!
+    if (m.palette === 'yard') {
+      // Find a guaranteed clear open patch near the center-ish yard for the giant crane base
+      let craneX = Math.round(N * 0.5) + 0.5, craneY = Math.round(N * 0.5) + 0.5;
+      let foundSpot = false;
+      for (let rad = 0; rad <= 22 && !foundSpot; rad++) {
+        for (let dy = -rad; dy <= rad && !foundSpot; dy += 2) {
+          for (let dx = -rad; dx <= rad && !foundSpot; dx += 2) {
+            const tx = Math.round(N*0.5 + dx) + 0.5, ty = Math.round(N*0.5 + dy) + 0.5;
+            if (isClearOpen(tx, ty, 3.2)) { craneX = tx; craneY = ty; foundSpot = true; }
+          }
+        }
+      }
+      const cYellow = '#eab308';
+      const cDark = '#1e293b';
+      const cRust = '#9a3412';
+      const cConc = '#64748b';
+      const halfM = 0.85;
+      const mastH = 9.6;
+
+      // 1) Heavy concrete ballast base pad with caution striping & steel anchor collars
+      addBox(craneX - 2.1, craneY - 2.1, 0.0, craneX + 2.1, craneY + 2.1, 0.45, cConc, 'trim', 1.12, 0.85);
+      solidProps.push({ t: 'box', x0: craneX-1.35, y0: craneY-1.35, x1: craneX+1.35, y1: craneY+1.35, z0: 0, z1: 1.0 });
+      solidProps.push({ t: 'box', x0: craneX-0.95, y0: craneY-0.95, x1: craneX+0.95, y1: craneY+0.95, z0: 0, z1: mastH });
+      addBox(craneX - 2.14, craneY - 2.14, 0.30, craneX + 2.14, craneY + 2.14, 0.42, cYellow, 'trim', 1.05, 0.90);
+      addBox(craneX - 1.35, craneY - 1.35, 0.45, craneX + 1.35, craneY + 1.35, 0.90, cDark, 'trim', 1.05, 0.82);
+
+      // 2) Tall open-lattice steel mast tower (4 corner legs + collars + diagonal X-bracing!)
+      const corners = [[-halfM,-halfM],[halfM,-halfM],[halfM,halfM],[-halfM,halfM]];
+      for (const [cx, cy] of corners) {
+        addCyl(craneX+cx, craneY+cy, 0.45, mastH, 0.14, 0.13, cYellow, 'trim', 8);
+      }
+      const bayH = 1.6;
+      for (let z = 0.9; z < mastH - 0.1; z += bayH) {
+        const zTop = Math.min(mastH, z + bayH);
+        for (let ci = 0; ci < 4; ci++) {
+          const a = corners[ci], b = corners[(ci + 1) % 4];
+          const p0 = [craneX+a[0], craneY+a[1], z], p1 = [craneX+b[0], craneY+b[1], z];
+          const p2 = [craneX+b[0], craneY+b[1], zTop], p3 = [craneX+a[0], craneY+a[1], zTop];
+          addBeam(p0, p1, 0.055, cDark);
+          addBeam(p0, p2, 0.048, z > 5.0 && ci === 1 ? cRust : cYellow);
+          addBeam(p1, p3, 0.048, cYellow);
+        }
+      }
+
+      // 3) Operator control cab & catwalk platform at z = 7.4m
+      const cabZ = 7.4;
+      addBox(craneX - 1.45, craneY - 1.45, cabZ, craneX + 1.45, craneY + 1.45, cabZ + 0.18, cDark, 'trim', 1.15, 0.85);
+      addBox(craneX + 0.75, craneY - 0.85, cabZ + 0.18, craneX + 2.05, craneY + 0.85, cabZ + 2.0, cYellow, 'trim', 1.15, 0.90);
+      // Sky-reflecting glass cab windows
+      pushQuad(faces, [[craneX+2.07,craneY-0.68,cabZ+0.55],[craneX+2.07,craneY+0.68,cabZ+0.55],[craneX+2.07,craneY+0.68,cabZ+1.75],[craneX+2.07,craneY-0.68,cabZ+1.75]], '#38bdf8', '', 'win', craneX+2.07, craneY, cabZ+1.15, true, [1,0,0]);
+      pushQuad(faces, [[craneX+0.95,craneY+0.87,cabZ+0.55],[craneX+1.90,craneY+0.87,cabZ+0.55],[craneX+1.90,craneY+0.87,cabZ+1.75],[craneX+0.95,craneY+0.87,cabZ+1.75]], '#38bdf8', '', 'win', craneX+1.4, craneY+0.87, cabZ+1.15, true, [0,1,0]);
+      pushQuad(faces, [[craneX+1.90,craneY-0.87,cabZ+0.55],[craneX+0.95,craneY-0.87,cabZ+0.55],[craneX+0.95,craneY-0.87,cabZ+1.75],[craneX+1.90,craneY-0.87,cabZ+1.75]], '#38bdf8', '', 'win', craneX+1.4, craneY-0.87, cabZ+1.15, true, [0,-1,0]);
+      // Slewing peak A-frame tower above cab
+      addBeam([craneX-0.6, craneY-0.6, mastH], [craneX, craneY, mastH+2.6], 0.08, cYellow);
+      addBeam([craneX+0.6, craneY-0.6, mastH], [craneX, craneY, mastH+2.6], 0.08, cYellow);
+      addBeam([craneX+0.6, craneY+0.6, mastH], [craneX, craneY, mastH+2.6], 0.08, cYellow);
+      addBeam([craneX-0.6, craneY+0.6, mastH], [craneX, craneY, mastH+2.6], 0.08, cYellow);
+
+      // 4) Rear counter-jib + stacked heavy concrete counterweight blocks
+      const jZ = mastH;
+      addBeam([craneX, craneY-0.55, jZ], [craneX-5.2, craneY-0.55, jZ], 0.08, cYellow);
+      addBeam([craneX, craneY+0.55, jZ], [craneX-5.2, craneY+0.55, jZ], 0.08, cYellow);
+      addBeam([craneX, craneY, mastH+2.6], [craneX-4.6, craneY, jZ+0.1], 0.05, cDark);
+      for (let wi = 0; wi < 3; wi++) {
+        addBox(craneX - 5.1 + wi*0.72, craneY - 0.78, jZ - 0.55, craneX - 4.48 + wi*0.72, craneY + 0.78, jZ + 0.55, cConc, 'trim', 1.1, 0.8);
+      }
+
+      // 5) Forward PARTIALLY TAKEN-APART jib boom (gap at x=5.0..6.8 shows active teardown!)
+      for (let x = 0.0; x < 11.2; x += 1.6) {
+        const isGap = (x >= 4.8 && x < 6.4);
+        // Main bottom side chords stay intact across the whole boom so it holds up visually
+        addBeam([craneX+x, craneY-0.58, jZ], [craneX+x+1.6, craneY-0.58, jZ], 0.075, isGap ? cRust : cYellow);
+        addBeam([craneX+x, craneY+0.58, jZ], [craneX+x+1.6, craneY+0.58, jZ], 0.075, isGap ? cRust : cYellow);
+        if (!isGap) {
+          addBeam([craneX+x, craneY, jZ+1.15], [craneX+x+1.6, craneY, jZ+1.15], 0.065, cYellow);
+          addBeam([craneX+x, craneY-0.58, jZ], [craneX+x+0.8, craneY, jZ+1.15], 0.045, cDark);
+          addBeam([craneX+x, craneY+0.58, jZ], [craneX+x+0.8, craneY, jZ+1.15], 0.045, cDark);
+          addBeam([craneX+x+1.6, craneY-0.58, jZ], [craneX+x+0.8, craneY, jZ+1.15], 0.045, cDark);
+          addBeam([craneX+x+1.6, craneY+0.58, jZ], [craneX+x+0.8, craneY, jZ+1.15], 0.045, cDark);
+          addBeam([craneX+x, craneY-0.58, jZ], [craneX+x, craneY+0.58, jZ], 0.045, cDark);
+        }
+      }
+      // Diagonal stay cable from A-frame peak down to boom tip
+      addBeam([craneX, craneY, mastH+2.6], [craneX+8.8, craneY, jZ+1.1], 0.042, '#0f172a');
+
+      // 6) Hanging trolley, steel wire cable, pulley block & curved lifting hook!
+      const hookX = craneX + 9.4, hookY = craneY;
+      addBox(hookX - 0.45, hookY - 0.48, jZ - 0.25, hookX + 0.45, hookY + 0.48, jZ + 0.12, cDark, 'trim', 1.15, 0.85);
+      // Twin hanging steel wire cables down to z = 2.6m
+      addCyl(hookX - 0.11, hookY, 2.75, jZ - 0.20, 0.025, 0.025, '#0f172a', 'trim', 6);
+      addCyl(hookX + 0.11, hookY, 2.75, jZ - 0.20, 0.025, 0.025, '#0f172a', 'trim', 6);
+      // Heavy yellow/black sheave pulley block
+      addBox(hookX - 0.28, hookY - 0.20, 2.20, hookX + 0.28, hookY + 0.20, 2.82, cYellow, 'trim', 1.12, 0.88);
+      addBox(hookX - 0.30, hookY - 0.22, 2.38, hookX + 0.30, hookY + 0.22, 2.54, cDark, 'trim', 1.0, 0.8);
+      // Iconic curved steel lifting hook hanging right under the pulley block!
+      addCyl(hookX, hookY, 1.92, 2.20, 0.075, 0.075, '#475569', 'trim', 8);
+      addBeam([hookX, hookY, 1.92], [hookX + 0.26, hookY, 1.62], 0.07, '#334155');
+      addBeam([hookX + 0.26, hookY, 1.62], [hookX + 0.08, hookY, 1.32], 0.07, '#334155');
+      addBeam([hookX + 0.08, hookY, 1.32], [hookX - 0.24, hookY, 1.44], 0.065, '#334155');
+      addBeam([hookX - 0.24, hookY, 1.44], [hookX - 0.28, hookY, 1.68], 0.055, '#64748b');
+
+      // 7) Full-height styled industrial steel ladder + safety cage rings (climbable all the way to the top!)
+      const ladY = craneY - halfM - 0.16;
+      addCyl(craneX - 0.26, ladY, 0.0, cabZ + 0.72, 0.045, 0.045, cYellow, 'ladder', 6);
+      addCyl(craneX + 0.26, ladY, 0.0, cabZ + 0.72, 0.045, 0.045, cYellow, 'ladder', 6);
+      for (let rz = 0.42; rz <= cabZ + 0.2; rz += 0.42) {
+        addBeam([craneX - 0.26, ladY, rz], [craneX + 0.26, ladY, rz], 0.032, '#e2e8f0', 'ladder');
+      }
+      // Curved industrial ladder safety cage hoops every 1.4m starting at z=2.2m
+      for (let hz = 2.2; hz <= cabZ; hz += 1.4) {
+        for (let hi = 0; hi < 6; hi++) {
+          const a0 = Math.PI + (hi / 6) * Math.PI;
+          const a1 = Math.PI + ((hi + 1) / 6) * Math.PI;
+          addBeam([craneX + Math.cos(a0)*0.48, ladY + Math.sin(a0)*0.48, hz], [craneX + Math.cos(a1)*0.48, ladY + Math.sin(a1)*0.48, hz], 0.025, cYellow, 'trim');
+        }
+      }
+      ladders.push({
+        baseX: craneX, baseY: ladY - 0.45, baseZ: 0,
+        wallX: craneX, wallY: ladY,
+        topX: craneX, topY: craneY - 0.9, topZ: cabZ + 0.18,
+        side: 'N', nx: 0, ny: -1, style: 'industrial'
+      });
+    }
+
+    // 5D) UNIQUE, VARIED EXTRA BUILDINGS & STRUCTURES (Every piece distinct; ZERO extra objects on Neon City!)
+    const findOpenSpot = (prefX, prefY, rad, usedSpots) => {
+      for (let d = 0; d <= 30; d += 2) {
+        for (let dy = -d; dy <= d; dy += (d === 0 ? 1 : 2)) {
+          for (let dx = -d; dx <= d; dx += (d === 0 ? 1 : 2)) {
+            if (d > 0 && Math.abs(dx) !== d && Math.abs(dy) !== d) continue;
+            const tx = Math.round(prefX + dx) + 0.5;
+            const ty = Math.round(prefY + dy) + 0.5;
+            if (tx < 8 || ty < 8 || tx > N - 8 || ty > N - 8) continue;
+            if (!isClearOpen(tx, ty, rad)) continue;
+            if (usedSpots.some(u => Math.hypot(u[0] - tx, u[1] - ty) < u[2] + rad + 3.5)) continue;
+            usedSpots.push([tx, ty, rad]);
+            return [tx, ty];
+          }
+        }
+      }
+      return null;
+    };
+    const usedExtra = [];
+
+    if (m.palette === 'dust') {
+      // 1) Small domed desert market kiosk house
+      let p = findOpenSpot(N * 0.28, N * 0.36, 2.2, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.8, y-1.6, 0, x+1.8, y+1.6, 2.4, '#c29b6c', 'wall', 1.12, 0.90);
+        solidProps.push({ t: 'box', x0: x-1.8, y0: y-1.6, x1: x+1.8, y1: y+1.6, z0: 0, z1: 2.6 });
+        addBox(x-2.0, y-1.8, 2.35, x+2.0, y+1.8, 2.58, '#a67f52', 'trim', 1.14, 0.88);
+        addCyl(x, y, 2.58, 3.65, 1.35, 0.28, '#d4b483', 'trim', 10);
+        pushQuad(faces, [[x-0.55,y-1.62,0],[x+0.55,y-1.62,0],[x+0.55,y-1.62,1.9],[x-0.55,y-1.62,1.9]], '#3b2818', '', 'trim', x, y-1.62, 0.95);
+      }
+      // 2) Open-air wooden shade pergola pavilion
+      p = findOpenSpot(N * 0.72, N * 0.62, 2.4, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        for (const [ox, oy] of [[-1.9,-1.3],[1.9,-1.3],[-1.9,1.3],[1.9,1.3]]) addCyl(x+ox, y+oy, 0, 2.8, 0.14, 0.12, '#6b472f', 'trim', 8);
+        addBox(x-2.2, y-1.6, 2.75, x+2.2, y+1.6, 2.95, '#8c6239', 'trim', 1.15, 0.85);
+        for (let sx = -1.6; sx <= 1.6; sx += 0.8) addBox(x+sx-0.12, y-1.8, 2.95, x+sx+0.12, y+1.8, 3.06, '#b08968', 'trim', 1.1, 0.85);
+      }
+      // 3) Ruined adobe courtyard wall & arch corner
+      p = findOpenSpot(N * 0.32, N * 0.68, 2.2, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-2.1, y-0.35, 0, x-0.7, y+0.35, 2.8, '#b58d60', 'wall', 1.1, 0.9);
+        addBox(x+0.7, y-0.35, 0, x+2.1, y+0.35, 2.3, '#b58d60', 'wall', 1.1, 0.9);
+        addBox(x-1.9, y-0.38, 2.2, x+1.9, y+0.38, 2.85, '#9c7549', 'trim', 1.1, 0.86);
+      }
+      // 4) Tall weathered adobe watchhouse with stepped parapet
+      p = findOpenSpot(N * 0.70, N * 0.30, 2.3, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.7, y-1.7, 0, x+1.7, y+1.7, 3.8, '#c8a679', 'wall', 1.12, 0.90);
+        solidProps.push({ t: 'box', x0: x-1.7, y0: y-1.7, x1: x+1.7, y1: y+1.7, z0: 0, z1: 4.0 });
+        addBox(x-1.85, y-1.85, 3.7, x+1.85, y+1.85, 3.95, '#967146', 'trim', 1.15, 0.86);
+        addBox(x-0.9, y-0.9, 3.95, x+0.9, y+0.9, 4.75, '#b89467', 'trim', 1.12, 0.88);
+      }
+    } else if (m.palette === 'yard') {
+      // 1) Stacked double-high blue & rust shipping containers
+      let p = findOpenSpot(N * 0.25, N * 0.34, 3.0, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-2.6, y-1.15, 0, x+2.6, y+1.15, 2.35, '#1d4ed8', 'trim', 1.15, 0.86);
+        solidProps.push({ t: 'box', x0: x-2.6, y0: y-1.15, x1: x+2.6, y1: y+1.15, z0: 0, z1: 4.65 });
+        addBox(x-2.5, y-1.1, 2.35, x+2.5, y+1.1, 4.65, '#9a3412', 'trim', 1.15, 0.86);
+      }
+      // 2) Green 40ft cargo container shed angled off-axis
+      p = findOpenSpot(N * 0.75, N * 0.34, 2.8, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.2, y-2.9, 0, x+1.2, y+2.9, 2.4, '#166534', 'trim', 1.14, 0.85);
+        solidProps.push({ t: 'box', x0: x-1.2, y0: y-2.9, x1: x+1.2, y1: y+2.9, z0: 0, z1: 2.52 });
+        addBox(x-1.32, y-3.0, 2.35, x+1.32, y+3.0, 2.52, '#0f172a', 'trim', 1.1, 0.82);
+      }
+      // 3) Dockyard weigh-station office booth w/ glass windows
+      p = findOpenSpot(N * 0.26, N * 0.68, 2.3, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.6, y-1.3, 0, x+1.6, y+1.3, 2.7, '#475569', 'wall', 1.12, 0.88);
+        solidProps.push({ t: 'box', x0: x-1.6, y0: y-1.3, x1: x+1.6, y1: y+1.3, z0: 0, z1: 2.95 });
+        addBox(x-1.9, y-1.6, 2.7, x+1.9, y+1.6, 2.95, '#eab308', 'trim', 1.16, 0.90);
+        pushQuad(faces, [[x-1.1,y-1.32,1.1],[x+1.1,y-1.32,1.1],[x+1.1,y-1.32,2.2],[x-1.1,y-1.32,2.2]], '#38bdf8', '', 'win', x, y-1.32, 1.65, true, [0,-1,0]);
+      }
+      // 4) Open steel pipe rack gantry
+      p = findOpenSpot(N * 0.76, N * 0.68, 2.4, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        for (const [ox, oy] of [[-1.6,-0.9],[1.6,-0.9],[-1.6,0.9],[1.6,0.9]]) addCyl(x+ox, y+oy, 0, 2.5, 0.12, 0.11, '#334155', 'trim', 8);
+        addBox(x-1.8, y-1.0, 2.2, x+1.8, y+1.0, 2.4, '#eab308', 'trim', 1.1, 0.85);
+        addCyl(x-1.7, y-0.35, 0.55, 0.95, 0.24, 0.24, '#64748b', 'trim', 8);
+        addBeam([x-1.7, y+0.35, 0.45], [x+1.7, y+0.35, 0.45], 0.22, '#94a3b8');
+      }
+    } else if (m.palette === 'killhouse') {
+      // 1) Extra plywood tactical shoot-house room corner
+      let p = findOpenSpot(N * 0.26, N * 0.48, 2.4, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.8, y-1.8, 0, x+1.8, y-1.5, 2.6, '#8b6f47', 'wall', 1.1, 0.88);
+        addBox(x-1.8, y-1.8, 0, x-1.5, y+1.8, 2.6, '#8b6f47', 'wall', 1.1, 0.88);
+        addBox(x-1.85, y-1.85, 2.55, x+1.85, y+1.85, 2.75, '#475569', 'trim', 1.1, 0.85);
+      }
+      // 2) Covered dark-steel ammo storage bunker
+      p = findOpenSpot(N * 0.74, N * 0.48, 2.3, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.7, y-1.4, 0, x+1.7, y+1.4, 2.1, '#334155', 'wall', 1.12, 0.85);
+        solidProps.push({ t: 'box', x0: x-1.7, y0: y-1.4, x1: x+1.7, y1: y+1.4, z0: 0, z1: 2.32 });
+        addBox(x-1.85, y-1.55, 2.08, x+1.85, y+1.55, 2.32, '#eab308', 'trim', 1.15, 0.88);
+      }
+    } else if (m.palette === 'snow') {
+      // 1) Rounded Arctic Quonset dome hangar house
+      let p = findOpenSpot(N * 0.28, N * 0.34, 2.8, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addCyl(x, y, 0, 1.8, 2.3, 2.3, '#64748b', 'trim', 12);
+        solidProps.push({ t: 'cyl', x, y, z0: 0, z1: 3.1, r: 2.3 });
+        addCyl(x, y, 1.8, 3.1, 2.3, 1.15, '#e2e8f0', 'trim', 12);
+      }
+      // 2) Elevated arctic comms dish shack
+      p = findOpenSpot(N * 0.72, N * 0.34, 2.3, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-1.5, y-1.5, 0, x+1.5, y+1.5, 2.6, '#475569', 'wall', 1.15, 0.88);
+        solidProps.push({ t: 'box', x0: x-1.5, y0: y-1.5, x1: x+1.5, y1: y+1.5, z0: 0, z1: 2.85 });
+        addBox(x-1.65, y-1.65, 2.55, x+1.65, y+1.65, 2.85, '#f8fafc', 'trim', 1.18, 0.90);
+        addCyl(x, y, 2.85, 4.1, 0.16, 0.12, '#94a3b8', 'trim', 8);
+        addCyl(x, y+0.15, 4.1, 4.6, 0.95, 0.22, '#e2e8f0', 'trim', 10);
+      }
+      // 3) Twin frosted cylindrical fuel silo tanks
+      p = findOpenSpot(N * 0.70, N * 0.68, 2.4, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addCyl(x-0.9, y, 0, 3.6, 0.78, 0.78, '#cbd5e1', 'trim', 10);
+        solidProps.push({ t: 'cyl', x: x-0.9, y, z0: 0, z1: 3.6, r: 0.78 }); solidProps.push({ t: 'cyl', x: x+0.9, y, z0: 0, z1: 2.8, r: 0.78 });
+        addCyl(x+0.9, y, 0, 2.8, 0.78, 0.78, '#93c5fd', 'trim', 10);
+      }
+    } else if (m.palette === 'jungle') {
+      // 1) Stepped ancient stone temple house
+      let p = findOpenSpot(N * 0.26, N * 0.34, 2.8, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addBox(x-2.4, y-2.4, 0, x+2.4, y+2.4, 1.1, '#57534e', 'wall', 1.08, 0.85);
+        solidProps.push({ t: 'box', x0: x-2.4, y0: y-2.4, x1: x+2.4, y1: y+2.4, z0: 0, z1: 3.4 });
+        addBox(x-1.7, y-1.7, 1.1, x+1.7, y+1.7, 2.3, '#64748b', 'wall', 1.08, 0.85);
+        addBox(x-1.0, y-1.0, 2.3, x+1.0, y+1.0, 3.4, '#44403c', 'trim', 1.10, 0.84);
+      }
+      // 2) Broken four-column stone pavilion ruin
+      p = findOpenSpot(N * 0.74, N * 0.66, 2.4, usedExtra);
+      if (p) {
+        const [x, y] = p;
+        addCyl(x-1.4, y-1.4, 0, 2.9, 0.28, 0.24, '#78716c', 'trim', 8);
+        addCyl(x+1.4, y-1.4, 0, 2.9, 0.28, 0.24, '#78716c', 'trim', 8);
+        addCyl(x-1.4, y+1.4, 0, 1.8, 0.28, 0.24, '#78716c', 'trim', 8);
+        addCyl(x+1.4, y+1.4, 0, 2.5, 0.28, 0.24, '#57534e', 'trim', 8);
+        addBox(x-1.65, y-1.65, 2.85, x+1.65, y-1.15, 3.25, '#57534e', 'trim', 1.08, 0.82);
+      }
+    }
+    // Neon City ('neon') intentionally has ZERO extra random objects to keep its sleek cyber skyline clean!
+
+    return { ground, faces, pal, ROOF_T, ladders, solidProps };
   }
 
   function findSafeOpenTile(m, x, y) {
@@ -2022,10 +2483,10 @@
           specStrength = 0.95 * frame;
           shininess = 64.0;
         } else if (vKind > 4.5 && vKind < 5.5) {
-          // Architectural trim bevels, pilasters, cornices & rooftop metal props
-          albedo *= 1.08 * mix(0.90, 1.10, fbm(vWPos.xy * 1.4 + vWPos.z * 1.2));
-          specStrength = 0.36;
-          shininess = 38.0;
+          // Smooth/satin rounded columns, cylindrical barrels, helmets, roof caps & metal trim
+          albedo *= 1.08 * mix(0.92, 1.08, fbm(vWPos.xy * 1.8 + vWPos.z * 1.5));
+          specStrength = 0.48;
+          shininess = 46.0;
         } else if (vKind > 5.5) {
           // Bold directional cast ground shadow with cool sky-blue tint & soft penumbra fade
           float sN = vnoise(vWPos.xy * 1.4);
@@ -2373,7 +2834,8 @@
         const b = actors[i];
         if (!b || b.alive === false) continue;
         const bx = b.x, by = b.y, bz = b.z || 0;
-        const ang = Number.isFinite(b.angle) ? b.angle : Math.atan2((map.heights.length * 0.5) - by, (map.heights.length * 0.5) - bx);
+        const _mc = (typeof map !== 'undefined' && map && map.heights) ? map.heights.length * 0.5 : 56;
+        const ang = Number.isFinite(b.angle) ? b.angle : Math.atan2(_mc - by, _mc - bx);
         const bh = (typeof botHash === 'function') ? botHash(b) : (i * 2654435761) >>> 0;
         const vStyle = bh % 6;
         const headgear = (bh >>> 3) % 4;
@@ -2409,6 +2871,9 @@
         const S = (v) => v * bhScale;
         const W = (v) => v * bw;
 
+        // 0. Grounded 3D Contact Shadow Disc under boots (grounds actors on floors, roofs & Spire Tower ledges!)
+        pushACyl(bx, by, bz + 0.015, ang, 0, 0, 0.0, 0.018, W(0.32), W(0.30), '#0f172a', 0, 6, 8);
+
         // 1. Boots & Articulated Legs (swings dynamically in 3D space!)
         // Left rounded 3D leg + boot + kneepad + cargo holster
         pushABox(bx, by, bz, ang, stride - 0.08, -W(0.16), 0.0, stride + 0.15, -W(0.04), S(0.095), boot);
@@ -2429,8 +2894,8 @@
         // 3. Sculpted Torso, Shoulders & 3D Ballistic Plate Carrier Vest (all 360°!)
         pushABox(bx, by, bz, ang, -0.10, -W(0.18), S(0.55), 0.10, W(0.18), S(0.82), suit);
         // Shoulders + team accent stripes
-        pushABox(bx, by, bz, ang, -0.09, -W(0.24), S(0.68), 0.09, -W(0.16), S(0.83), vest);
-        pushABox(bx, by, bz, ang, -0.09, W(0.16), S(0.68), 0.09, W(0.24), S(0.83), vest);
+        pushACyl(bx, by, bz, ang, 0, -W(0.205), S(0.66), S(0.83), 0.072, 0.058, vest, 0, 5, 8);
+        pushACyl(bx, by, bz, ang, 0, W(0.205), S(0.66), S(0.83), 0.072, 0.058, vest, 0, 5, 8);
         pushABox(bx, by, bz, ang, -0.07, -W(0.25), S(0.73), 0.07, -W(0.235), S(0.77), accent, 0.25);
         pushABox(bx, by, bz, ang, -0.07, W(0.235), S(0.73), 0.07, W(0.25), S(0.77), accent, 0.25);
         // Front & Back ballistic armor plates
@@ -2448,21 +2913,24 @@
 
         // 4. Full 3D Tactical Backpack on Back (visible when walking behind bots & online players!)
         pushABox(bx, by, bz, ang, -0.29, -W(0.145), S(0.53), -0.13, W(0.145), S(0.80), gear);
-        pushABox(bx, by, bz, ang, -0.30, -W(0.12), S(0.80), -0.14, W(0.12), S(0.87), vest); // top bedroll
+        pushACyl(bx, by, bz, ang, -0.22, 0, S(0.79), S(0.88), 0.088, 0.088, vest, 0, 5, 8); // rounded tactical top pack roll
         if (hasAnt) pushABox(bx, by, bz, ang, -0.22, -W(0.11), S(0.78), -0.20, -W(0.09), S(1.06), '#0f172a');
         if (hasTwinPack) pushABox(bx, by, bz, ang, -0.22, W(0.09), S(0.78), -0.20, W(0.11), S(1.00), '#1e293b');
 
         // 5. Arms extending forward + Full 3D Weapon Model
         // Left support arm
+        pushACyl(bx, by, bz, ang, 0.06, -W(0.19), S(0.64), S(0.77), 0.056, 0.062, suit, 0, 5, 8);
         pushABox(bx, by, bz, ang, 0.0, -W(0.22), S(0.66), 0.26, -W(0.14), S(0.74), suit);
         pushABox(bx, by, bz, ang, 0.22, -W(0.16), S(0.66), 0.29, -W(0.08), S(0.72), boot); // gloved hand
         // Right trigger arm
+        pushACyl(bx, by, bz, ang, 0.06, W(0.19), S(0.64), S(0.77), 0.056, 0.062, suit, 0, 5, 8);
         pushABox(bx, by, bz, ang, 0.0, W(0.14), S(0.65), 0.24, W(0.22), S(0.73), suit);
         pushABox(bx, by, bz, ang, 0.16, W(0.05), S(0.65), 0.24, W(0.14), S(0.72), boot); // gloved hand
 
         // 3D Weapon Model pointing straight along b.angle!
         const wId = b.weapon ? b.weapon.id : 'm4a1';
         const gLen = (wId === 'l96' || wId === 'barrett') ? 0.72 : wId === 'g18' ? 0.28 : 0.48;
+        pushABox(bx, by, bz, ang, 0.02, W(0.03), S(0.66), 0.15, W(0.08), S(0.73), '#111827'); // buttstock
         pushABox(bx, by, bz, ang, 0.14, W(0.02), S(0.67), 0.14 + gLen * 0.62, W(0.09), S(0.74), metal); // receiver
         pushABox(bx, by, bz, ang, 0.14 + gLen * 0.56, W(0.042), S(0.695), 0.14 + gLen, W(0.068), S(0.722), '#0f172a'); // barrel
         if (wId !== 'g18') {
@@ -2494,14 +2962,14 @@
           pushACyl(bx, by, bz, ang, 0, 0, S(0.99), S(1.018), 0.185, 0.180, suit, 0, 5, 10);
           pushACyl(bx, by, bz, ang, 0, 0, S(1.018), S(1.095), 0.115, 0.102, gear, 0, 5, 10);
         } else if (headgear === 2) {
-          // Patrol cap / beret with front bill
-          pushABox(bx, by, bz, ang, -0.11, -0.105, S(1.00), 0.11, 0.105, S(1.075), suit);
-          pushABox(bx, by, bz, ang, 0.08, -0.095, S(0.995), 0.165, 0.095, S(1.018), '#0f172a');
+          // Rounded patrol cap / beret with crisp front bill
+          pushACyl(bx, by, bz, ang, 0, 0, S(1.00), S(1.075), 0.118, 0.106, suit, 0, 5, 10);
+          pushABox(bx, by, bz, ang, 0.08, -0.090, S(0.995), 0.165, 0.090, S(1.018), '#0f172a');
           pushABox(bx, by, bz, ang, 0.05, 0.02, S(1.025), 0.115, 0.065, S(1.055), accent, 0.45);
         } else {
-          // Stealth recon hood / cowl
-          pushABox(bx, by, bz, ang, -0.125, -0.12, S(0.86), 0.075, 0.12, S(1.09), suit);
-          pushABox(bx, by, bz, ang, -0.12, -0.12, S(1.05), 0.12, 0.12, S(1.10), vest);
+          // Smoothly rounded stealth recon hood / cowl dome
+          pushACyl(bx, by, bz, ang, -0.015, 0, S(0.86), S(1.06), 0.128, 0.118, suit, 0, 5, 10);
+          pushACyl(bx, by, bz, ang, -0.01, 0, S(1.06), S(1.105), 0.118, 0.068, vest, 0, 5, 10);
         }
 
         // Rear helmet counterweight battery pouch (clearly marks the back of the head!)
@@ -2539,6 +3007,7 @@
       gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
       gl.enableVertexAttribArray(loc.aMeta);
       gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
       gl.drawArrays(gl.TRIANGLES, 0, aVerts.length / 11);
     };
@@ -2891,6 +3360,28 @@
     if (rh > 0 && z >= rh - 0.32 && rh > sup) sup = rh;
     return sup;
   }
+  function hitsSolidProp(x, y, z, radius = 0) {
+    const props = map && map.mesh && map.mesh.solidProps;
+    if (!props || props.length === 0) return false;
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (z >= p.z1 || z + 0.01 < p.z0) continue;
+      if (p.t === 'cyl') {
+        const dx = x - p.x, dy = y - p.y, rr = p.r + radius;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      } else if (p.t === 'box') {
+        if (x > p.x0 - radius && x < p.x1 + radius && y > p.y0 - radius && y < p.y1 + radius) return true;
+      } else if (p.t === 'seg') {
+        const vx = p.x1 - p.x0, vy = p.y1 - p.y0;
+        const len2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, ((x - p.x0) * vx + (y - p.y0) * vy) / len2));
+        const px = p.x0 + vx * t, py = p.y0 + vy * t;
+        const dx = x - px, dy = y - py, rr = p.r + radius;
+        if (dx * dx + dy * dy < rr * rr) return true;
+      }
+    }
+    return false;
+  }
   function canStepAt(x, y, z, radius = 0.24) {
     const maxStep = z + 0.24;
     const pts = [
@@ -2901,6 +3392,7 @@
     for (const [cx, cy] of pts) {
       if (heightAt(cx, cy) > maxStep) return false;
     }
+    if (hitsSolidProp(x, y, maxStep, radius)) return false;
     return true;
   }
   function nearestOpenCell(x, y, z = 0) {
@@ -2947,8 +3439,8 @@
       const px = player.x + dirX * d, py = player.y + dirY * d;
       const wh = heightAt(px, py);
       const rh = roofAt(px, py);
-      const cand = (rh > 0 && rh > player.z + 0.18 && rh <= player.z + 1.18) ? rh : wh;
-      if (cand > player.z + 0.18 && cand <= player.z + 1.18) {
+      const cand = (rh > 0 && rh > player.z + 0.18 && rh <= player.z + 1.32) ? rh : wh;
+      if (cand > player.z + 0.18 && cand <= player.z + 1.32) {
         return { x: Math.floor(px) + 0.5, y: Math.floor(py) + 0.5, z: cand };
       }
     }
@@ -2995,6 +3487,7 @@
       const t = i / steps;
       const cx = x1 + dx * t, cy = y1 + dy * t, cz = z1 + dz * t;
       if (heightAt(cx, cy) > cz) return false;
+      if (hitsSolidProp(cx, cy, cz, 0.03)) return false;
       const rh = roofAt(cx, cy);
       if (rh > 0 && cz < rh + 0.08 && cz > rh - 0.24) return false;
     }
@@ -3198,7 +3691,7 @@
       sniperAmmo: WEAPONS[5].mag, pistolAmmo: WEAPONS[6].mag,
       unstuckDir: Math.random() < 0.5 ? 1 : -1,
       unstuckTimer: 0,
-      angle: Math.atan2((map.heights.length * 0.5) - pos[1], (map.heights.length * 0.5) - pos[0]),
+      angle: Math.atan2(((map && map.heights ? map.heights.length * 0.5 : 56)) - pos[1], ((map && map.heights ? map.heights.length * 0.5 : 56)) - pos[0]),
       guardAngle: Math.random() * Math.PI * 2,
       lastSeenX: null, lastSeenY: null, lastSeenTimer: 0,
       wp: null, wpT: 0
@@ -3698,16 +4191,17 @@
       while (t < Math.min(w.range, 28)) {
         const rx = player.x + dirX * t, ry = player.y + dirY * t;
         const rz = player.z + 0.65 + pitchTan * t;
-        if (rz < 0 || heightAt(rx, ry) > rz) { worldSparks.push({ x: rx - dirX*0.08, y: ry - dirY*0.08, z: Math.max(0.05, rz), life: 0.22, maxLife: 0.22, color: '#fbbf24', size: 0.11 }); break; }
+        if (rz < 0 || heightAt(rx, ry) > rz || hitsSolidProp(rx, ry, rz, 0.04)) { worldSparks.push({ x: rx - dirX*0.08, y: ry - dirY*0.08, z: Math.max(0.05, rz), life: 0.22, maxLife: 0.22, color: '#fbbf24', size: 0.11 }); break; }
         t += 0.18;
       }
       let closest = null, closestDist = w.range, hs = false;
       for (const b of bots) {
-        if (b.team === (player.team || 'blue')) continue; // No friendly fire on your allied team!
+        if (!b || b.alive === false || b.team === (player.team || 'blue')) continue; // No friendly fire or hitting dead bots!
         const vx = b.x - player.x, vy = b.y - player.y, proj = vx*dirX + vy*dirY;
         if (proj <= 0.1 || proj >= closestDist) continue;
         const perp = Math.abs(vx*(-dirY) + vy*dirX);
-        if (perp < 0.32 && hasLineOfSight(player.x, player.y, player.z, b.x, b.y, b.z)) { closest = b; closestDist = proj; hs = perp < 0.13; }
+        const aimZ = player.z + 0.65 + pitchTan * proj;
+        if (perp < 0.32 && Math.abs(aimZ - ((b.z || 0) + 0.62)) < 0.92 && hasLineOfSight(player.x, player.y, player.z, b.x, b.y, b.z)) { closest = b; closestDist = proj; hs = perp < 0.13 && Math.abs(aimZ - ((b.z || 0) + 0.98)) < 0.28; }
       }
       let closestPeer = null, closestPeerId = null, peerHs = false;
       if (onlineState.enabled) {
@@ -4330,7 +4824,7 @@
       // Far-distance LOD sleep: distant idle bots (>34m) update AI every 4th frame while staying solid & blocking bullets!
       if (!isMatchHost() || config.mode !== 'ctf') {
         const dPlayerSq = (b.x - player.x) * (b.x - player.x) + (b.y - player.y) * (b.y - player.y);
-        if (dPlayerSq > 34 * 34 && b.hitFlash <= 0 && b.muzzle <= 0 && ((perfStats.botFrame + (b.id.charCodeAt(0) || 0)) % 4 !== 0)) continue;
+        if (dPlayerSq > 34 * 34 && b.hitFlash <= 0 && b.muzzle <= 0 && ((perfStats.botFrame + ((b.id && b.id.charCodeAt(0)) || 0)) % 4 !== 0)) continue;
       }
       b.walkPhase += dt * 7;
       if (b.reloading) { b.reloadTimer -= dt; if (b.reloadTimer <= 0) { b.reloading = false; b.ammo = b.weapon.mag; } }
@@ -4680,7 +5174,8 @@
   function render() {
     const w = WEAPONS[player.weaponIdx];
     const fov = (Math.PI / 3) * (1 - player.adsAmt * (1 - w.adsFov));
-    const focal = (W * 0.5) / Math.tan(fov * 0.5);
+    const fovPunch = fov + (player.recoil || 0) * (player.ads ? 0.018 : 0.036);
+    const focal = (W * 0.5) / Math.tan(Math.max(0.28, Math.min(1.65, fovPunch)) * 0.5);
     const shakeX = player.shake > 0 ? (Math.random() - 0.5) * player.shake * 0.6 : 0;
     const shakeY = player.shake > 0 ? (Math.random() - 0.5) * player.shake * 0.6 : 0;
     const bobY = state === 'playing' && !player.mantling && !player.sliding ? Math.sin(player.bob) * 3.5 * (1 - player.adsAmt * 0.7) : 0;
@@ -5637,14 +6132,20 @@
     const slideTilt = player.sliding ? -0.22 : 0;
 
     // Anchor in camera space: X=right, Y=up, Z=forward (pointing straight toward the enemy!)
-    const baseOffX = (0.205 * (1 - ads)) + rec * 0.012;
-    const baseOffY = (-0.155 * (1 - ads) + (-0.095 * ads)) - (bobY * 0.0016) - rec * 0.018 - rel - md;
+    const swayT = (performance.now() * 0.0016);
+    const moveSpd = Math.min(1, Math.hypot(player.vx || 0, player.vy || 0) / 5.5);
+    const swayAmt = (1 - ads * 0.82) * (0.0022 + moveSpd * 0.0065);
+    const swayX = Math.sin(swayT * 2.1) * swayAmt;
+    const swayY = Math.abs(Math.cos(swayT * 2.1)) * swayAmt * 0.85;
+    const baseOffX = (0.205 * (1 - ads)) + rec * 0.012 + swayX;
+    const baseOffY = (-0.155 * (1 - ads) + (-0.095 * ads)) - (bobY * 0.0016) - rec * 0.018 - rel - md - swayY;
     const baseOffZ = 0.06 - rec * 0.075;
 
     // Slight inward yaw so the barrel points straight toward the center crosshair/enemy!
-    const yaw = -0.105 * (1 - ads) + slideTilt * 0.4;
-    const pitch = 0.025 * (1 - ads) + rec * 0.14;
-    const roll = slideTilt;
+    const relWave = player.reloading ? Math.sin(player.reloadTimer * 3.8) * 0.5 + 0.5 : 0;
+    const yaw = -0.105 * (1 - ads) + slideTilt * 0.4 + relWave * 0.18;
+    const pitch = 0.025 * (1 - ads) + rec * 0.14 - relWave * 0.24;
+    const roll = slideTilt + relWave * 0.42;
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const cr = Math.cos(roll), sr = Math.sin(roll);
@@ -5718,6 +6219,35 @@
       pushF([p001, p011, p111, p101], col, 0.56);
     };
 
+    // Round smooth 3D cylinder along Z (downrange barrel/scope/flashlight/muzzle brake!)
+    const cyl3DZ = (cx, cy, z0, z1, r0, r1, col, segs = 10, stroke = null) => {
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const am = (a0 + a1) * 0.5;
+        const p0 = toCam(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0, z0);
+        const p1 = toCam(cx + Math.cos(a1) * r0, cy + Math.sin(a1) * r0, z0);
+        const p2 = toCam(cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1, z1);
+        const p3 = toCam(cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1, z1);
+        const zAvg = (p0[2] + p1[2] + p2[2] + p3[2]) * 0.25;
+        if (zAvg < 0.08) continue;
+        const sh = 0.68 + 0.62 * Math.max(0, Math.sin(am) * 0.8 + Math.cos(am) * -0.45);
+        faces.push({ pts: [proj(p0), proj(p1), proj(p2), proj(p3)], z: zAvg, col: shadeHex(col, sh), strokeCol: stroke });
+      }
+      // Front & rear round end caps
+      const cap = (z, r, sh) => {
+        const pts = [];
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          pts.push(proj(toCam(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z)));
+        }
+        const zAvg = toCam(cx, cy, z)[2];
+        if (zAvg >= 0.08) faces.push({ pts, z: zAvg, col: shadeHex(col, sh), strokeCol: stroke });
+      };
+      cap(z0, r0, 0.78);
+      cap(z1, r1, 0.52);
+    };
+
     const drawDot = (lx, ly, lz, rad, fill, glow = null) => {
       const cp3 = toCam(lx, ly, lz);
       if (cp3[2] < 0.08) return;
@@ -5764,13 +6294,13 @@
         box3D(-0.033, 0.002, vz, -0.027, 0.020, vz + 0.034, '#090d12', null, null);
       }
       // Tactical flashlight on right rail
-      box3D(0.030, -0.006, 0.54, 0.052, 0.020, 0.67, '#1e293b', '#475569');
+      cyl3DZ(0.041, 0.007, 0.54, 0.67, 0.012, 0.013, '#1e293b', 8);
       drawDot(0.041, 0.007, 0.675, 0.007, '#fef08a', '#fde047');
       // Angled foregrip under handguard
       box3D(-0.015, -0.078, 0.55, 0.015, -0.016, 0.63, darkMetal);
-      // Steel barrel + slotted muzzle brake pointing right at the enemy!
-      box3D(-0.011, 0.008, 0.70, 0.011, 0.032, 0.87, steel, '#64748b');
-      box3D(-0.016, 0.004, 0.85, 0.016, 0.036, 0.91, darkMetal, steel);
+      // Round smooth steel barrel + cylindrical slotted muzzle brake pointing right at the enemy!
+      cyl3DZ(0, 0.020, 0.70, 0.87, 0.0125, 0.0115, steel, 10);
+      cyl3DZ(0, 0.020, 0.85, 0.91, 0.0165, 0.0165, darkMetal, 10);
       // Gloved firing hand & forward support hand
       box3D(-0.030, -0.105, 0.23, 0.038, -0.020, 0.34, glove, gloveTrim);
       box3D(-0.042, -0.082, 0.52, 0.022, -0.006, 0.65, glove, gloveTrim);
@@ -5785,7 +6315,7 @@
       box3D(-0.020, 0.050, 0.29, 0.020, 0.082, 0.36, '#0f172a', '#334155');
       drawDot(0, 0.066, 0.286, 0.004, '#38bdf8', '#38bdf8');
       box3D(-0.026, -0.016, 0.48, 0.026, 0.036, 0.64, acc);
-      box3D(-0.014, 0.004, 0.63, 0.014, 0.028, 0.78, darkMetal, steel);
+      cyl3DZ(0, 0.016, 0.63, 0.78, 0.015, 0.014, darkMetal, 10);
       box3D(-0.028, -0.098, 0.24, 0.034, -0.018, 0.34, glove, gloveTrim);
       box3D(-0.034, -0.088, 0.50, 0.020, -0.014, 0.60, glove, gloveTrim);
       muzzleTip = [0, 0.016, 0.80];
@@ -5793,9 +6323,9 @@
       box3D(-0.036, -0.024, 0.20, 0.036, 0.046, 0.48, col, shadeHex(col, 1.15));
       // Ribbed hardwood pump fore-end
       box3D(-0.034, -0.032, 0.50, 0.034, 0.024, 0.68, '#854d27', '#b45309');
-      // Heavy top barrel + lower mag tube
-      box3D(-0.016, 0.012, 0.46, 0.016, 0.042, 0.90, steel, '#64748b');
-      box3D(-0.013, -0.018, 0.46, 0.013, 0.008, 0.82, darkMetal);
+      // Round smooth heavy top barrel + lower round magazine tube
+      cyl3DZ(0, 0.027, 0.46, 0.90, 0.0165, 0.0155, steel, 10);
+      cyl3DZ(0, -0.005, 0.46, 0.82, 0.0135, 0.0130, darkMetal, 10);
       // Glowing brass bead front sight
       drawDot(0, 0.046, 0.88, 0.0045, '#fbbf24', '#f59e0b');
       box3D(-0.030, -0.105, 0.22, 0.036, -0.018, 0.34, glove, gloveTrim);
@@ -5807,12 +6337,12 @@
       // Tall telescopic sniper optic housing + rings
       box3D(-0.018, 0.042, 0.29, 0.018, 0.064, 0.33, darkMetal);
       box3D(-0.018, 0.042, 0.45, 0.018, 0.064, 0.49, darkMetal);
-      box3D(-0.026, 0.056, 0.23, 0.026, 0.108, 0.56, '#0f172a', '#334155');
+      cyl3DZ(0, 0.082, 0.23, 0.56, 0.026, 0.030, '#0f172a', 12);
       // Glossy blue ocular glass lens facing player
       drawDot(0, 0.082, 0.226, 0.020, '#0284c7', '#38bdf8');
       drawDot(-0.005, 0.087, 0.224, 0.006, 'rgba(255,255,255,0.82)');
       // Extended precision barrel + heavy muzzle brake
-      box3D(-0.010, 0.010, 0.55, 0.010, 0.032, 1.04, steel, '#64748b');
+      cyl3DZ(0, 0.021, 0.55, 1.04, 0.0125, 0.0105, steel, 10);
       box3D(-0.019, 0.002, 1.01, 0.019, 0.038, 1.09, darkMetal, steel);
       // Gloved hands
       box3D(-0.028, -0.102, 0.21, 0.034, -0.018, 0.32, glove, gloveTrim);
@@ -5891,8 +6421,8 @@
       }
     }
     if (config.mode==='ctf') {
-      mmCtx.fillStyle='#38bdf8'; mmCtx.beginPath(); mmCtx.arc(match.blueFlag.x*cell,match.blueFlag.y*cell,3.5,0,Math.PI*2); mmCtx.fill();
-      mmCtx.fillStyle='#ef4444'; mmCtx.beginPath(); mmCtx.arc(match.redFlag.x*cell,match.redFlag.y*cell,3.5,0,Math.PI*2); mmCtx.fill();
+      if (match.blueFlag) { mmCtx.fillStyle='#38bdf8'; mmCtx.beginPath(); mmCtx.arc(match.blueFlag.x*cell,match.blueFlag.y*cell,3.5,0,Math.PI*2); mmCtx.fill(); }
+      if (match.redFlag) { mmCtx.fillStyle='#ef4444'; mmCtx.beginPath(); mmCtx.arc(match.redFlag.x*cell,match.redFlag.y*cell,3.5,0,Math.PI*2); mmCtx.fill(); }
     }
     for (const b of bots) {
       if (b.team===(player.team||'blue')) { mmCtx.fillStyle='#38bdf8'; mmCtx.beginPath(); mmCtx.arc(b.x*cell,b.y*cell,2.5,0,Math.PI*2); mmCtx.fill(); if(b.following){ mmCtx.strokeStyle='#34d399'; mmCtx.lineWidth=1.2; mmCtx.beginPath(); mmCtx.arc(b.x*cell,b.y*cell,4.4,0,Math.PI*2); mmCtx.stroke(); } }
