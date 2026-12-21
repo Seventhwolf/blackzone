@@ -3152,50 +3152,177 @@
   let prevPadBtns = [], padMove = { x: 0, y: 0 }, padLook = { x: 0, y: 0 }, padSprintToggle = false, phoneRunToggle = false, padNavCooldown = 0, padRow = 0, padCol = 0;
 
   const DualSense = {
-    device: null, isPaired: false, rumbleRight: 0, rumbleLeft: 0, rumbleUntil: 0, led: [16,185,129],
-    r2Effect: [0,0,0,0,0,0,0,0,0,0,0], l2Effect: [0,0,0,0,0,0,0,0,0,0,0], lastSend: 0, lastError: '',
+    device: null, isPaired: false, isBluetooth: false, isDualSenseModel: true,
+    rumbleRight: 0, rumbleLeft: 0, rumbleUntil: 0, led: [16,185,129],
+    r2Effect: [0,0,0,0,0,0,0,0,0,0,0], l2Effect: [0,0,0,0,0,0,0,0,0,0,0],
+    lastSend: 0, lastError: '', seq: 0,
+    // Precomputed CRC32 table for wireless Bluetooth DualSense Output Report 0x31
+    _crcTable: (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })(),
+    _crc32(bytes, prefix0, prefix1, len) {
+      let crc = 0xffffffff;
+      const tbl = this._crcTable;
+      crc = (crc >>> 8) ^ tbl[(crc ^ prefix0) & 0xff];
+      crc = (crc >>> 8) ^ tbl[(crc ^ prefix1) & 0xff];
+      for (let i = 0; i < len; i++) crc = (crc >>> 8) ^ tbl[(crc ^ bytes[i]) & 0xff];
+      return (crc ^ 0xffffffff) >>> 0;
+    },
+    _detectTransport(dev) {
+      this.isDualSenseModel = (dev.productId === 0x0ce6 || dev.productId === 0x0df2);
+      // Bluetooth DualSense exposes output report 0x31; USB exposes 0x02
+      let has31 = false, has02 = false;
+      try {
+        for (const col of (dev.collections || [])) {
+          for (const rep of (col.outputReports || [])) {
+            if (rep.reportId === 0x31) has31 = true;
+            if (rep.reportId === 0x02) has02 = true;
+          }
+        }
+      } catch {}
+      this.isBluetooth = has31 && !has02 ? true : has31;
+    },
+    async _attach(dev, announce = true) {
+      if (!dev) return false;
+      if (!dev.opened) await dev.open();
+      this.device = dev;
+      this.isPaired = true;
+      this.lastError = '';
+      this._detectTransport(dev);
+      controllerMode = true;
+      store.set('bz_ctrl_mode', true);
+      updatePadBadges();
+      updateDiagnostics();
+      this.setLightbar(16, 185, 129);
+      this.setWeaponTriggers(WEAPONS[player.weaponIdx], false);
+      this.pulse(0.7, 0.85, 220);
+      if (announce) {
+        const modeTxt = this.isBluetooth ? 'BLUETOOTH' : 'USB';
+        const trigTxt = this.isDualSenseModel ? `ADAPTIVE TRIGGERS ACTIVE (${modeTxt})!` : `LIGHTBAR & RUMBLE ACTIVE (${modeTxt})!`;
+        showToast(`CONTROLLER PAIRED — ${trigTxt}`, 3.0);
+      }
+      return true;
+    },
+    async autoReconnect() {
+      if (!('hid' in navigator) || !navigator.hid || this.isPaired) return false;
+      try {
+        const devs = await navigator.hid.getDevices();
+        const sony = (devs || []).find(d => d.vendorId === 0x054c && (d.productId === 0x0ce6 || d.productId === 0x0df2 || d.productId === 0x09cc || d.productId === 0x05c4));
+        if (sony) return await this._attach(sony, false);
+      } catch {}
+      return false;
+    },
     async pair() {
       if (!('hid' in navigator) || !navigator.hid) {
-        this.lastError = 'WebHID unavailable here — open HTML in Chrome/Edge on PC/Mac';
-        updateDiagnostics(); return false;
+        this.lastError = 'WebHID unavailable in this browser — use Chrome, Edge, or Brave on Mac/PC/Linux';
+        updateDiagnostics();
+        showToast('OPEN IN CHROME/EDGE FOR ADAPTIVE TRIGGERS (NOT SAFARI)', 3.4);
+        return false;
       }
       try {
-        const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x054c, productId: 0x0ce6 }, { vendorId: 0x054c, productId: 0x0df2 }, { vendorId: 0x054c, productId: 0x09cc }, { vendorId: 0x054c, productId: 0x05c4 }] });
+        const devices = await navigator.hid.requestDevice({
+          filters: [
+            { vendorId: 0x054c, productId: 0x0ce6 }, // DualSense
+            { vendorId: 0x054c, productId: 0x0df2 }, // DualSense Edge
+            { vendorId: 0x054c, productId: 0x09cc }, // DualShock 4 v2
+            { vendorId: 0x054c, productId: 0x05c4 }, // DualShock 4 v1
+          ]
+        });
         if (!devices || !devices.length) return false;
-        const dev = devices[0]; if (!dev.opened) await dev.open();
-        this.device = dev; this.isPaired = true; this.lastError = ''; controllerMode = true; store.set('bz_ctrl_mode', true);
-        updatePadBadges(); updateDiagnostics(); this.setLightbar(16,185,129); this.setWeaponTriggers(WEAPONS[player.weaponIdx], false); this.pulse(0.7,0.85,220);
-        showToast('DUALSENSE PAIRED — ADAPTIVE TRIGGERS ACTIVE!', 2.8); return true;
+        return await this._attach(devices[0], true);
       } catch (err) {
-        this.lastError = (err && err.name === 'SecurityError') ? 'Blocked in preview — open HTML file directly in Chrome/Edge' : (err && err.message ? err.message : 'Cancelled');
-        updateDiagnostics(); return false;
+        this.lastError = (err && err.name === 'SecurityError') ? 'Blocked in preview — open your GitHub Pages link in Chrome/Edge' : (err && err.message ? err.message : 'Cancelled');
+        updateDiagnostics();
+        return false;
       }
     },
-    setLightbar(r,g,b) { this.led = [r&255,g&255,b&255]; this.send(true); },
-    pulse(s,w,d) { this.rumbleLeft = Math.round(Math.max(0,Math.min(1,s))*255); this.rumbleRight = Math.round(Math.max(0,Math.min(1,w))*255); this.rumbleUntil = performance.now() + Math.max(20,Math.min(1200,d)); this.send(true); },
-    setWeaponTriggers(w, isEmpty=false) {
-      if (!this.isPaired) return;
-      if (isEmpty) this.r2Effect = [0x01,0x01,0xff,0,0,0,0,0,0,0,0];
-      else if (w.id==='m870') this.r2Effect = [0x02,0x20,0x70,0xff,0,0,0,0,0,0,0];
-      else if (w.id==='l96') this.r2Effect = [0x02,0x35,0x80,0xe8,0,0,0,0,0,0,0];
-      else if (w.id==='mp5k'||w.id==='p90') this.r2Effect = [0x06,0x20,0x90,0x26,0,0,0,0,0,0,0];
-      else if (w.id==='ak47') this.r2Effect = [0x06,0x28,0xd8,0x11,0,0,0,0,0,0,0];
-      else if (w.id==='m4a1') this.r2Effect = [0x06,0x24,0xb8,0x16,0,0,0,0,0,0,0];
-      else this.r2Effect = [0x02,0x18,0x55,0xb0,0,0,0,0,0,0,0];
-      this.l2Effect = [0x01,0x18,0x55,0,0,0,0,0,0,0,0];
+    setLightbar(r, g, b) { this.led = [r & 255, g & 255, b & 255]; this.send(true); },
+    pulse(s, w, d) {
+      this.rumbleLeft = Math.round(Math.max(0, Math.min(1, s)) * 255);
+      this.rumbleRight = Math.round(Math.max(0, Math.min(1, w)) * 255);
+      this.rumbleUntil = performance.now() + Math.max(20, Math.min(1200, d));
       this.send(true);
     },
-    clearTriggers() { this.r2Effect = [0,0,0,0,0,0,0,0,0,0,0]; this.l2Effect = [0,0,0,0,0,0,0,0,0,0,0]; this.send(true); },
-    send(force=false) {
+    setWeaponTriggers(w, isEmpty = false) {
+      if (!this.isPaired || !this.isDualSenseModel || !w) return;
+      // Mode 0x01=continuous resistance, 0x02=weapon click/break, 0x06=automatic vibration
+      if (isEmpty) this.r2Effect = [0x01, 0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'm870' || w.id === 'spas') this.r2Effect = [0x02, 0x20, 0x70, 0xff, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'l96' || w.id === 'barrett') this.r2Effect = [0x02, 0x35, 0x80, 0xf2, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'mp5k' || w.id === 'p90' || w.id === 'vec') this.r2Effect = [0x06, 0x20, 0x95, 0x28, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'ak47' || w.id === 'scar') this.r2Effect = [0x06, 0x28, 0xd8, 0x13, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'm4a1') this.r2Effect = [0x06, 0x24, 0xb8, 0x16, 0, 0, 0, 0, 0, 0, 0];
+      else this.r2Effect = [0x02, 0x18, 0x55, 0xb0, 0, 0, 0, 0, 0, 0, 0];
+      // Subtle L2 ADS resistance wall
+      this.l2Effect = [0x01, 0x18, 0x55, 0, 0, 0, 0, 0, 0, 0, 0];
+      this.send(true);
+    },
+    clearTriggers() {
+      this.r2Effect = [0,0,0,0,0,0,0,0,0,0,0];
+      this.l2Effect = [0,0,0,0,0,0,0,0,0,0,0];
+      this.send(true);
+    },
+    _writePayload(dst, offset, act) {
+      dst[offset + 0] = 0xff; // valid flags 0 (rumble + triggers)
+      dst[offset + 1] = 0x15; // valid flags 1 (LED + lightbar)
+      dst[offset + 2] = act ? this.rumbleRight : 0;
+      dst[offset + 3] = act ? this.rumbleLeft : 0;
+      for (let i = 0; i < 11; i++) {
+        dst[offset + 10 + i] = this.r2Effect[i] || 0;
+        dst[offset + 21 + i] = this.l2Effect[i] || 0;
+      }
+      dst[offset + 44] = this.led[0];
+      dst[offset + 45] = this.led[1];
+      dst[offset + 46] = this.led[2];
+    },
+    send(force = false) {
       if (!this.isPaired || !this.device || !this.device.opened) return;
-      const now = performance.now(); if (!force && now - this.lastSend < 28) return; this.lastSend = now;
+      const now = performance.now();
+      if (!force && now - this.lastSend < 28) return;
+      this.lastSend = now;
       const act = config.rumble && now < this.rumbleUntil;
-      const data = new Uint8Array(47); data[0] = 0xff; data[1] = 0x15; data[2] = act ? this.rumbleRight : 0; data[3] = act ? this.rumbleLeft : 0;
-      for (let i=0;i<11;i++) { data[10+i] = this.r2Effect[i]||0; data[21+i] = this.l2Effect[i]||0; }
-      data[44]=this.led[0]; data[45]=this.led[1]; data[46]=this.led[2];
-      try { this.device.sendReport(0x02, data).catch(()=>{}); } catch {}
+      try {
+        if (this.isBluetooth) {
+          // Wireless Bluetooth DualSense requires Output Report 0x31 (77 bytes) + CRC32!
+          const bt = new Uint8Array(77);
+          bt[0] = ((this.seq++ & 0x0f) << 4) | 0x02;
+          this._writePayload(bt, 1, act);
+          const crc = this._crc32(bt, 0xa2, 0x31, 73);
+          bt[73] = crc & 0xff;
+          bt[74] = (crc >>> 8) & 0xff;
+          bt[75] = (crc >>> 16) & 0xff;
+          bt[76] = (crc >>> 24) & 0xff;
+          this.device.sendReport(0x31, bt).catch(() => {});
+        } else {
+          // Wired USB DualSense uses Output Report 0x02 (47 bytes)
+          const usb = new Uint8Array(47);
+          this._writePayload(usb, 0, act);
+          this.device.sendReport(0x02, usb).catch(() => {});
+        }
+      } catch {}
     }
   };
+  if ('hid' in navigator && navigator.hid) {
+    try {
+      navigator.hid.addEventListener('connect', (e) => {
+        const d = e && e.device;
+        if (d && d.vendorId === 0x054c && !DualSense.isPaired) DualSense._attach(d, true).catch(() => {});
+      });
+      navigator.hid.addEventListener('disconnect', (e) => {
+        if (e && e.device === DualSense.device) {
+          DualSense.isPaired = false; DualSense.device = null;
+          updatePadBadges(); updateDiagnostics();
+        }
+      });
+      setTimeout(() => { DualSense.autoReconnect().catch(() => {}); }, 600);
+    } catch {}
+  }
 
   function rumble(s=0.5,w=0.3,d=120) {
     if (!config.rumble) return;
