@@ -28,17 +28,17 @@
   #game-wrap { position: fixed; inset: 0; width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; max-width: 100%; max-height: 100%; overflow: hidden; background: #000; touch-action: none; }
   #view { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 
-  #damage-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 42%, rgba(220,38,38,0.72) 100%); opacity: 0; transition: opacity 0.12s ease-out; }
-  #flash-overlay { position: absolute; inset: 0; pointer-events: none; background: rgba(255,250,230,0.92); opacity: 0; transition: opacity 0.18s ease-out; }
-  #jugg-vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px rgba(245,158,11,0.35); opacity: 0; transition: opacity 0.3s ease; }
-  #scope-overlay { position: absolute; inset: 0; pointer-events: none; display: none; background: radial-gradient(circle at center, transparent 34%, rgba(0,0,0,0.96) 36%, #000 100%); }
+  #damage-vignette { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(circle, transparent 42%, rgba(220,38,38,0.72) 100%); opacity: 0; transition: opacity 0.12s ease-out; }
+  #flash-overlay { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: rgba(255,250,230,0.92); opacity: 0; transition: opacity 0.18s ease-out; }
+  #jugg-vignette { position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 90px rgba(245,158,11,0.35); opacity: 0; transition: opacity 0.3s ease; }
+  #scope-overlay { position: absolute; inset: 0; z-index: 10; pointer-events: none; display: none; background: radial-gradient(circle at center, transparent 34%, rgba(0,0,0,0.96) 36%, #000 100%); }
   #scope-overlay.active { display: block; }
   #scope-overlay::before, #scope-overlay::after { content: ""; position: absolute; background: rgba(15,23,42,0.92); }
   #scope-overlay::before { left: 0; right: 0; top: 50%; height: 2px; transform: translateY(-50%); }
   #scope-overlay::after { top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); }
   .scope-dot { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: #ef4444; transform: translate(-50%,-50%); box-shadow: 0 0 8px #ef4444; }
 
-  #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); pointer-events: none; width: 42px; height: 42px; transition: opacity 0.1s; }
+  #crosshair { position: absolute; top: 50%; left: 50%; z-index: 12; transform: translate(-50%,-50%); pointer-events: none; width: 42px; height: 42px; transition: opacity 0.1s; }
   .ch-line { position: absolute; background: rgba(255,255,255,0.92); box-shadow: 0 0 3px rgba(0,0,0,0.9); transition: transform 0.06s ease-out; }
   .ch-top { width: 2px; height: 9px; left: 50%; top: 4px; margin-left: -1px; }
   .ch-bot { width: 2px; height: 9px; left: 50%; bottom: 4px; margin-left: -1px; }
@@ -46,7 +46,7 @@
   .ch-right { height: 2px; width: 9px; top: 50%; right: 4px; margin-top: -1px; }
   .ch-dot { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fbbf24; top: 50%; left: 50%; transform: translate(-50%,-50%); }
 
-  #hitmarker { position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%,-50%) rotate(45deg); pointer-events: none; opacity: 0; }
+  #hitmarker { position: absolute; top: 50%; left: 50%; z-index: 13; width: 28px; height: 28px; transform: translate(-50%,-50%) rotate(45deg); pointer-events: none; opacity: 0; }
   #hitmarker.show { opacity: 1; }
   #hitmarker span { position: absolute; background: #fff; box-shadow: 0 0 4px rgba(0,0,0,0.9); }
   #hitmarker.crit span { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
@@ -251,6 +251,11 @@
   /* --- Compact Phone Cross-Play Controls (hidden on desktop / controller) --- */
   #phone-controls { position: fixed; inset: 0; pointer-events: none; z-index: 25; display: none; }
   #phone-controls.active { display: block; }
+  @media (pointer: coarse) {
+    #lock-hint { display: none !important; }
+    #phone-move-zone { bottom: 118px !important; left: 14px !important; }
+    .phone-btns { bottom: 118px !important; right: 14px !important; }
+  }
   #phone-move-zone { position: fixed; left: 16px; bottom: 20px; width: 104px; height: 104px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(15,23,42,0.28); pointer-events: auto; touch-action: none; }
   #phone-move-knob { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; background: rgba(255,255,255,0.34); border: 1px solid rgba(255,255,255,0.45); pointer-events: none; }
   .phone-btns { position: fixed; right: 16px; bottom: 20px; display: grid; grid-template-columns: repeat(2, 54px); gap: 8px; pointer-events: auto; }
@@ -584,7 +589,7 @@
   <video id="intro-video" playsinline webkit-playsinline preload="auto"></video>
   <div id="intro-controls">
     <button type="button" id="btn-intro-play">PLAY INTRO</button>
-    <button type="button" id="btn-intro-sound">UNMUTE</button>
+    <button type="button" id="btn-intro-sound">MUTE</button>
     <button type="button" id="btn-intro-skip" class="intro-skip">SKIP INTRO →</button>
   </div>
 </div>
@@ -1210,11 +1215,21 @@
   };
   // --- True 3D Solid Box/Roof Mesh Builder (Zero Gaps, Zero Sawtooth Slivers, 100% Real Physics Match!) ---
   function shadeHex(hex, factor) {
-    const h = hex.replace('#', '');
-    const n = parseInt(h, 16);
-    const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * factor)));
-    const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * factor)));
-    const b = Math.min(255, Math.max(0, Math.round((n & 255) * factor)));
+    if (!hex) return 'rgb(140,140,140)';
+    const s = String(hex).trim();
+    let rr = 140, gg = 140, bb = 140;
+    if (s.startsWith('rgb')) {
+      const m = s.match(/[\d.]+/g);
+      if (m && m.length >= 3) { rr = parseFloat(m[0]); gg = parseFloat(m[1]); bb = parseFloat(m[2]); }
+    } else {
+      const h = s.replace('#', '');
+      const full = h.length === 3 ? h[0]+h[0]+h[1]+h[1]+h[2]+h[2] : h;
+      const n = parseInt(full, 16);
+      if (!Number.isNaN(n)) { rr = (n >> 16) & 255; gg = (n >> 8) & 255; bb = n & 255; }
+    }
+    const r = Math.min(255, Math.max(0, Math.round(rr * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(gg * factor)));
+    const b = Math.min(255, Math.max(0, Math.round(bb * factor)));
     return `rgb(${r},${g},${b})`;
   }
   const _rgbCache = new Map();
@@ -1256,8 +1271,8 @@
 
     const faces = [];
     const ground = [];
-    const pushQuad = (arr, pts, col, stroke, kind, cx, cy, cz, isWindow = false) => {
-      arr.push({ pts, col, stroke, kind, cx, cy, cz, isWindow });
+    const pushQuad = (arr, pts, col, stroke, kind, cx, cy, cz, isWindow = false, norm = null) => {
+      arr.push({ pts, col, stroke, kind, cx, cy, cz, isWindow, norm });
     };
 
     // 1) Solid 3D Ground Grid (2x2 chunks for fast, clean perspective depth underneath you everywhere!)
@@ -1273,69 +1288,162 @@
       }
     }
 
-    // 2) Greedy-merged SOLID walls, towers, cranes, containers, catwalks & barricades
+    // 2) DEEP 3D ARCHITECTURAL REBUILD (All 6 Maps):
+    //    Plinths, corner pilasters, mid-wall belt ledges, overhanging roof cornices, parapet walls,
+    //    3D window lintels & sills, rooftop AC units & comms masts, and baked directional ground shadows!
     const HAt = (r, c) => (r < 0 || c < 0 || r >= N || c >= N) ? 6.5 : m.heights[r][c];
+    const addBox = (x0, y0, z0, x1, y1, z1, col, kind='trim', topShade=1.12, sideShade=0.92) => {
+      pushQuad(faces, [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], shadeHex(col, topShade), '', kind, (x0+x1)*0.5, (y0+y1)*0.5, z1, false, [0,0,1]);
+      pushQuad(faces, [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]], shadeHex(col, sideShade*1.02), '', kind, (x0+x1)*0.5, y0, (z0+z1)*0.5, false, [0,-1,0]);
+      pushQuad(faces, [[x1,y1,z0],[x0,y1,z0],[x0,y1,z1],[x1,y1,z1]], shadeHex(col, sideShade*0.92), '', kind, (x0+x1)*0.5, y1, (z0+z1)*0.5, false, [0,1,0]);
+      pushQuad(faces, [[x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1]], shadeHex(col, sideShade*0.86), '', kind, x0, (y0+y1)*0.5, (z0+z1)*0.5, false, [-1,0,0]);
+      pushQuad(faces, [[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]], shadeHex(col, sideShade*0.96), '', kind, x1, (y0+y1)*0.5, (z0+z1)*0.5, false, [1,0,0]);
+    };
+    const isNeon = m.palette === 'neon';
+    const trimTone = m.palette === 'dust' ? 0.72 : m.palette === 'snow' ? 0.80 : m.palette === 'jungle' ? 0.68 : 0.75;
+    const metalCol = m.palette === 'dust' ? '#5e5346' : m.palette === 'snow' ? '#64748b' : m.palette === 'neon' ? '#1e293b' : m.palette === 'jungle' ? '#3f4a3c' : '#475569';
+    const shadowCol = m.palette === 'snow' ? '#334155' : m.palette === 'neon' ? '#050814' : m.palette === 'dust' ? '#2c2218' : '#161b22';
+    // Sun vector matches shader L = normalize(vec3(0.52, 0.36, 0.77)) -> cast shadow along (-0.52/0.77, -0.36/0.77)
+    const shX = -0.675, shY = -0.468;
+
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {
         const cell = m.grid[r][c];
         const h = m.heights[r][c];
         if (cell === 0 || h <= 0) continue;
         const base = colFor(cell);
+        const nH = HAt(r-1, c), sH = HAt(r+1, c), wH = HAt(r, c-1), eH = HAt(r, c+1);
+        const expN = h > nH + 0.01, expS = h > sH + 0.01, expW = h > wH + 0.01, expE = h > eH + 0.01;
+        const tall = h >= 2.2 && h < 6.4;
 
-        // Solid flat TOP face (always bright sunlit top!)
-        pushQuad(faces,
-          [[c,r,h],[c+1,r,h],[c+1,r+1,h],[c,r+1,h]],
-          shadeHex(base, 1.18), 'rgba(0,0,0,0.22)', 'top', c+0.5, r+0.5, h
-        );
-        // Subtle 3D cap-trim bevel lip on taller walls & towers for richer 3D silhouette shaping!
-        if (h >= 2.6 && h < 6.4) {
-          const capCol = shadeHex(base, 0.90);
-          const capH = 0.14;
-          const capO = 0.05;
-          if (HAt(r-1,c) < h - 0.5) pushQuad(faces, [[c-capO,r-capO,h],[c+1+capO,r-capO,h],[c+1+capO,r-capO,h-capH],[c-capO,r-capO,h-capH]], capCol, '', 'trim', c+0.5, r-capO, h-capH*0.5);
-          if (HAt(r+1,c) < h - 0.5) pushQuad(faces, [[c-capO,r+1+capO,h],[c+1+capO,r+1+capO,h],[c+1+capO,r+1+capO,h-capH],[c-capO,r+1+capO,h-capH]], capCol, '', 'trim', c+0.5, r+1+capO, h-capH*0.5);
-          if (HAt(r,c-1) < h - 0.5) pushQuad(faces, [[c-capO,r-capO,h],[c-capO,r+1+capO,h],[c-capO,r+1+capO,h-capH],[c-capO,r-capO,h-capH]], capCol, '', 'trim', c-capO, r+0.5, h-capH*0.5);
-          if (HAt(r,c+1) < h - 0.5) pushQuad(faces, [[c+1+capO,r-capO,h],[c+1+capO,r+1+capO,h],[c+1+capO,r+1+capO,h-capH],[c+1+capO,r-capO,h-capH]], capCol, '', 'trim', c+1+capO, r+0.5, h-capH*0.5);
+        // Solid sunlit rooftop slab
+        pushQuad(faces, [[c,r,h],[c+1,r,h],[c+1,r+1,h],[c,r+1,h]], shadeHex(base, 1.14), '', 'top', c+0.5, r+0.5, h);
+
+        // Baked directional cast ground shadow (subtle crisp shadow falling onto ground next to every exposed structure)
+        if (h >= 0.8 && h < 6.4 && (expW || expN || nH <= 0.1 || wH <= 0.1)) {
+          const sx = Math.min(4.8, h * 0.92) * shX;
+          const sy = Math.min(3.4, h * 0.92) * shY;
+          if (wH <= 0.1) {
+            pushQuad(faces, [[c-0.055,r,0.022],[c-0.055,r+1,0.022],[c+sx,r+1+sy,0.022],[c+sx,r+sy,0.022]], shadowCol, '', 'shadow', c+sx*0.5, r+0.5+sy*0.5, 0.022, false, [0,0,1]);
+          }
+          if (nH <= 0.1) {
+            pushQuad(faces, [[c,r-0.055,0.022],[c+1,r-0.055,0.022],[c+1+sx,r+sy,0.022],[c+sx,r+sy,0.022]], shadowCol, '', 'shadow', c+0.5+sx*0.5, r+sy*0.5, 0.022, false, [0,0,1]);
+          }
         }
 
-        // Only emit vertical wall faces that are actually exposed above the neighboring tile!
-        const nH = HAt(r-1, c), sH = HAt(r+1, c), wH = HAt(r, c-1), eH = HAt(r, c+1);
-        const addSide = (nbH, pts, shade, cx, cy) => {
+        // Architectural 3D roof cornice + low tactical parapet walls on taller buildings
+        if (h >= 2.5 && h < 6.4) {
+          const capCol = shadeHex(base, trimTone * 1.18);
+          const capH = 0.22, capO = 0.09;
+          if (expN) pushQuad(faces, [[c-capO,r-capO,h],[c+1+capO,r-capO,h],[c+1+capO,r-capO,h-capH],[c-capO,r-capO,h-capH]], capCol, '', 'trim', c+0.5, r-capO, h-capH*0.5);
+          if (expS) pushQuad(faces, [[c-capO,r+1+capO,h],[c+1+capO,r+1+capO,h],[c+1+capO,r+1+capO,h-capH],[c-capO,r+1+capO,h-capH]], capCol, '', 'trim', c+0.5, r+1+capO, h-capH*0.5);
+          if (expW) pushQuad(faces, [[c-capO,r-capO,h],[c-capO,r+1+capO,h],[c-capO,r+1+capO,h-capH],[c-capO,r-capO,h-capH]], capCol, '', 'trim', c-capO, r+0.5, h-capH*0.5);
+          if (expE) pushQuad(faces, [[c+1+capO,r-capO,h],[c+1+capO,r+1+capO,h],[c+1+capO,r+1+capO,h-capH],[c+1+capO,r-capO,h-capH]], capCol, '', 'trim', c+1+capO, r+0.5, h-capH*0.5);
+          // Underside soffit shadow lip under cornice
+          if (expN) pushQuad(faces, [[c-capO,r-capO,h-capH],[c+1+capO,r-capO,h-capH],[c+1,r,h-capH],[c,r,h-capH]], shadeHex(base, 0.45), '', 'trim', c+0.5, r-capO*0.5, h-capH);
+          if (expS) pushQuad(faces, [[c,r+1,h-capH],[c+1,r+1,h-capH],[c+1+capO,r+1+capO,h-capH],[c-capO,r+1+capO,h-capH]], shadeHex(base, 0.45), '', 'trim', c+0.5, r+1+capO*0.5, h-capH);
+          if (expW) pushQuad(faces, [[c-capO,r-capO,h-capH],[c,r,h-capH],[c,r+1,h-capH],[c-capO,r+1+capO,h-capH]], shadeHex(base, 0.45), '', 'trim', c-capO*0.5, r+0.5, h-capH);
+          if (expE) pushQuad(faces, [[c+1,r,h-capH],[c+1+capO,r-capO,h-capH],[c+1+capO,r+1+capO,h-capH],[c+1,r+1,h-capH]], shadeHex(base, 0.45), '', 'trim', c+1+capO*0.5, r+0.5, h-capH);
+          // Tactical rooftop parapet rim (breaks up flat box silhouettes!)
+          const pH = 0.30, pT = 0.14;
+          const pCol = shadeHex(base, 0.94);
+          if (expN) addBox(c, r, h, c+1, r+pT, h+pH, pCol, 'trim', 1.15, 0.85);
+          if (expS) addBox(c, r+1-pT, h, c+1, r+1, h+pH, pCol, 'trim', 1.15, 0.85);
+          if (expW) addBox(c, r, h, c+pT, r+1, h+pH, pCol, 'trim', 1.15, 0.85);
+          if (expE) addBox(c+1-pT, r, h, c+1, r+1, h+pH, pCol, 'trim', 1.15, 0.85);
+        }
+
+        // Structural 3D corner pilasters (real protruding columns at building corners!)
+        if (tall) {
+          const pCol = shadeHex(base, trimTone);
+          const pw = 0.14, po = 0.045;
+          if (expN && expW) addBox(c-po, r-po, 0.01, c+pw, r+pw, h+0.04, pCol, 'trim', 1.12, 0.86);
+          if (expN && expE) addBox(c+1-pw, r-po, 0.01, c+1+po, r+pw, h+0.04, pCol, 'trim', 1.12, 0.86);
+          if (expS && expW) addBox(c-po, r+1-pw, 0.01, c+pw, r+1+po, h+0.04, pCol, 'trim', 1.12, 0.86);
+          if (expS && expE) addBox(c+1-pw, r+1-pw, 0.01, c+1+po, r+1+po, h+0.04, pCol, 'trim', 1.12, 0.86);
+        }
+
+        // Deterministic 3D rooftop props (AC HVAC units, vents, crates, comms masts)
+        const propHash = ((r * 73 + c * 197) ^ (r * c * 31)) & 255;
+        if (h >= 2.8 && h < 6.4 && !expN && !expS && !expW && !expE) {
+          if (propHash < 18) {
+            // HVAC / AC unit box
+            addBox(c+0.18, r+0.20, h, c+0.82, r+0.78, h+0.54, metalCol, 'trim', 1.18, 0.82);
+            addBox(c+0.30, r+0.32, h+0.54, c+0.70, r+0.66, h+0.62, shadeHex(metalCol, 0.65), 'trim', 1.0, 0.7);
+          } else if (propHash >= 240) {
+            // Radio / tactical comms antenna mast
+            addBox(c+0.44, r+0.44, h, c+0.56, r+0.56, h+2.6, metalCol, 'trim', 1.15, 0.80);
+            addBox(c+0.24, r+0.46, h+2.1, c+0.76, r+0.54, h+2.18, metalCol, 'trim', 1.15, 0.80);
+          }
+        }
+
+        // Exposed vertical wall faces with plinth base, mid-wall belt ledge & real 3D framed windows
+        const addSide = (nbH, pts, shade, cx, cy, axis) => {
           if (h > nbH + 0.01) {
             const z0 = Math.max(0, nbH);
             const q = pts.map(([px, py, isTop]) => [px, py, isTop ? h : z0]);
-            pushQuad(faces, q, shadeHex(base, shade), 'rgba(0,0,0,0.18)', 'wall', cx, cy, (z0+h)*0.5);
-            // Keep futuristic glowing glass panels strictly as a Neon City signature feature!
-            // Other maps use natural recessed openings matching their land (no glowing blue slabs everywhere).
-            if (cell === 5 && h - z0 > 0.8) {
-              const mx = (pts[0][0] + pts[1][0]) * 0.5, my = (pts[0][1] + pts[1][1]) * 0.5;
-              const dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
-              const wz0 = z0 + (h - z0) * 0.34, wz1 = z0 + (h - z0) * 0.78;
+            pushQuad(faces, q, shadeHex(base, shade), '', 'wall', cx, cy, (z0+h)*0.5);
+
+            const nx = axis === 'w' ? -1 : axis === 'e' ? 1 : 0;
+            const ny = axis === 'n' ? -1 : axis === 's' ? 1 : 0;
+            const dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
+            const mx = (pts[0][0] + pts[1][0]) * 0.5, my = (pts[0][1] + pts[1][1]) * 0.5;
+
+            // Grounded 3D foundation plinth skirt (seamless outward face + top cap, zero internal tile seams!)
+            if (z0 <= 0.02 && h >= 1.2) {
+              const pH = 0.36, pO = 0.05;
+              const px0 = Math.min(pts[0][0], pts[1][0]), px1 = Math.max(pts[0][0], pts[1][0]);
+              const py0 = Math.min(pts[0][1], pts[1][1]), py1 = Math.max(pts[0][1], pts[1][1]);
+              const pCol = shadeHex(base, trimTone * 0.90);
+              const ox = nx * pO, oy = ny * pO;
+              // Outward vertical face
+              pushQuad(faces, [[pts[0][0]+ox,pts[0][1]+oy,0],[pts[1][0]+ox,pts[1][1]+oy,0],[pts[1][0]+ox,pts[1][1]+oy,pH],[pts[0][0]+ox,pts[0][1]+oy,pH]], pCol, '', 'trim', cx+ox, cy+oy, pH*0.5, false, [nx,ny,0]);
+              // Top shelf cap connecting wall to plinth
+              pushQuad(faces, [[px0+(nx<0?-pO:0),py0+(ny<0?-pO:0),pH],[px1+(nx>0?pO:0),py0+(ny<0?-pO:0),pH],[px1+(nx>0?pO:0),py1+(ny>0?pO:0),pH],[px0+(nx<0?-pO:0),py1+(ny>0?pO:0),pH]], shadeHex(pCol, 1.12), '', 'trim', cx+ox*0.5, cy+oy*0.5, pH, false, [0,0,1]);
+            }
+            // Mid-wall horizontal belt ledge (seamless outward face + top cap, zero internal tile seams!)
+            if (h >= 3.2 && z0 < 1.85) {
+              const bO = 0.03, bz0 = 1.92, bz1 = 2.08;
+              const bx0 = Math.min(pts[0][0], pts[1][0]), bx1 = Math.max(pts[0][0], pts[1][0]);
+              const by0 = Math.min(pts[0][1], pts[1][1]), by1 = Math.max(pts[0][1], pts[1][1]);
+              const bCol = shadeHex(base, trimTone * 1.12);
+              const ox = nx * bO, oy = ny * bO;
+              pushQuad(faces, [[pts[0][0]+ox,pts[0][1]+oy,bz0],[pts[1][0]+ox,pts[1][1]+oy,bz0],[pts[1][0]+ox,pts[1][1]+oy,bz1],[pts[0][0]+ox,pts[0][1]+oy,bz1]], bCol, '', 'trim', cx+ox, cy+oy, (bz0+bz1)*0.5, false, [nx,ny,0]);
+              pushQuad(faces, [[bx0+(nx<0?-bO:0),by0+(ny<0?-bO:0),bz1],[bx1+(nx>0?bO:0),by0+(ny<0?-bO:0),bz1],[bx1+(nx>0?bO:0),by1+(ny>0?bO:0),bz1],[bx0+(nx<0?-bO:0),by1+(ny>0?bO:0),bz1]], shadeHex(bCol, 1.14), '', 'trim', cx+ox*0.5, cy+oy*0.5, bz1, false, [0,0,1]);
+            }
+
+            // Real 3D framed sky-reflecting windows with protruding lintel awning & sill (ALL 6 maps!)
+            if (cell === 5 && h - z0 > 0.95) {
+              const wz0 = z0 + (h - z0) * 0.32, wz1 = z0 + (h - z0) * 0.76;
+              const ox = nx * 0.058, oy = ny * 0.058;
               const wpts = [
-                [mx - dx*0.26, my - dy*0.26, wz0],
-                [mx + dx*0.26, my + dy*0.26, wz0],
-                [mx + dx*0.26, my + dy*0.26, wz1],
-                [mx - dx*0.26, my - dy*0.26, wz1]
+                [mx - dx*0.28 + ox, my - dy*0.28 + oy, wz0],
+                [mx + dx*0.28 + ox, my + dy*0.28 + oy, wz0],
+                [mx + dx*0.28 + ox, my + dy*0.28 + oy, wz1],
+                [mx - dx*0.28 + ox, my - dy*0.28 + oy, wz1]
               ];
-              const ox = (cy < r + 0.5 ? -0.02 : cy > r + 0.5 ? 0.02 : 0);
-              const oy = (cx < c + 0.5 ? -0.02 : cx > c + 0.5 ? 0.02 : 0);
-              const wCol = m.palette === 'neon' ? '#0ea5e9'
-                : m.palette === 'snow' ? '#334155'
-                : m.palette === 'dust' ? '#3b2b1e'
-                : m.palette === 'jungle' ? '#1c2b1a'
-                : m.palette === 'yard' ? '#1e293b'
-                : '#27272a';
-              const wStroke = m.palette === 'neon' ? '#e879f9' : '#0f172a';
-              pushQuad(faces, wpts.map(([x,y,z]) => [x+oy, y+ox, z]), wCol, wStroke, 'win', mx+oy, my+ox, (wz0+wz1)*0.5, m.palette === 'neon');
+              const wCol = isNeon ? '#0ea5e9'
+                : m.palette === 'snow' ? '#475569'
+                : m.palette === 'dust' ? '#52657a'
+                : m.palette === 'jungle' ? '#364d4a'
+                : '#334155';
+              pushQuad(faces, wpts, wCol, '', 'win', mx+ox, my+oy, (wz0+wz1)*0.5, isNeon, [nx, ny, 0]);
+              // Protruding 3D top lintel hood & bottom window sill
+              const wSillCol = shadeHex(base, trimTone * 1.05);
+              const xA = mx - dx*0.33, xB = mx + dx*0.33;
+              const yA = my - dy*0.33, yB = my + dy*0.33;
+              const sO = 0.06, lO = 0.08;
+              addBox(Math.min(xA,xB)+(nx<0?-lO:0), Math.min(yA,yB)+(ny<0?-lO:0), wz1,
+                     Math.max(xA,xB)+(nx>0?lO:0),  Math.max(yA,yB)+(ny>0?lO:0),  wz1+0.12, wSillCol, 'trim', 1.15, 0.80);
+              addBox(Math.min(xA,xB)+(nx<0?-sO:0), Math.min(yA,yB)+(ny<0?-sO:0), wz0-0.09,
+                     Math.max(xA,xB)+(nx>0?sO:0),  Math.max(yA,yB)+(ny>0?sO:0),  wz0, wSillCol, 'trim', 1.12, 0.78);
             }
           }
         };
-        addSide(nH, [[c,r,0],[c+1,r,0],[c+1,r,1],[c,r,1]], 0.90, c+0.5, r);
-        addSide(sH, [[c+1,r+1,0],[c,r+1,0],[c,r+1,1],[c+1,r+1,1]], 0.80, c+0.5, r+1);
-        addSide(wH, [[c,r+1,0],[c,r,0],[c,r,1],[c,r+1,1]], 0.72, c, r+0.5);
-        addSide(eH, [[c+1,r,0],[c+1,r+1,0],[c+1,r+1,1],[c+1,r,1]], 0.85, c+1, r+0.5);
-
-        // Crane/tower tops use the single base top face above (no duplicate overlapping quad z-fighting!)
+        addSide(nH, [[c,r,0],[c+1,r,0],[c+1,r,1],[c,r,1]], 0.90, c+0.5, r, 'n');
+        addSide(sH, [[c+1,r+1,0],[c,r+1,0],[c,r+1,1],[c+1,r+1,1]], 0.82, c+0.5, r+1, 's');
+        addSide(wH, [[c,r+1,0],[c,r,0],[c,r,1],[c,r+1,1]], 0.74, c, r+0.5, 'w');
+        addSide(eH, [[c+1,r,0],[c+1,r+1,0],[c+1,r+1,1],[c+1,r,1]], 0.86, c+1, r+0.5, 'e');
       }
     }
 
@@ -1623,13 +1731,112 @@
   Object.values(MAPS).forEach(m => { expandMapTo60(m); sanitizeMapSpawns(m); m.mesh = buildWorldMesh(m); });
 
   // --- High-FPS Pure WebGL 1.0 Realistic Shader Engine (PBR-lite Lighting, Procedural Textures, LOD & Adaptive Quality) ---
+  // --- Hardware-Aware 12-Device Profile Engine & Safe Live Quality Governor ---
+  const TIER_LEVELS = [
+    { tier: 'ECO',   dprCap: 1.0,  view: 102, fogStart: 22, fogEnd: 112, lodStart: 8,  lodRange: 22 },
+    { tier: 'MED',   dprCap: 1.35, view: 144, fogStart: 32, fogEnd: 158, lodStart: 11, lodRange: 30 },
+    { tier: 'HIGH',  dprCap: 1.75, view: 204, fogStart: 48, fogEnd: 222, lodStart: 16, lodRange: 44 },
+    { tier: 'ULTRA', dprCap: 2.0,  view: 278, fogStart: 68, fogEnd: 298, lodStart: 26, lodRange: 58 },
+  ];
+  function detectDeviceProfile() {
+    const ua = (navigator.userAgent || '');
+    const plat = (navigator.platform || '');
+    const touch = navigator.maxTouchPoints || 0;
+    const dpr = window.devicePixelRatio || 1;
+    const sw = Math.min(screen.width || 0, screen.height || 0);
+    const lw = Math.max(screen.width || 0, screen.height || 0);
+    const physW = Math.round(lw * dpr);
+    const physH = Math.round(sw * dpr);
+    const cores = navigator.hardwareConcurrency || 4;
+    const ram = navigator.deviceMemory || 0;
+    let gpu = '';
+    try {
+      const tc = document.createElement('canvas');
+      const tg = tc.getContext('webgl') || tc.getContext('experimental-webgl');
+      if (tg) {
+        const ext = tg.getExtension('WEBGL_debug_renderer_info');
+        gpu = ext ? String(tg.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : String(tg.getParameter(tg.RENDERER) || '');
+      }
+    } catch {}
+    const g = gpu.toLowerCase();
+    const isIPhone = /iPhone|iPod/i.test(ua);
+    const isIPad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && touch > 1);
+    const isMac = (/Macintosh|MacIntel/i.test(ua) || /Mac/i.test(plat)) && !isIPad && !isIPhone;
+    const isAndroid = /Android/i.test(ua);
+    const isCrOS = /CrOS/i.test(ua);
+    const isWin = /Windows/i.test(ua);
+
+    // 1. iPhone family (explicit safe caps by screen + DPR generation)
+    if (isIPhone) {
+      if (sw <= 375 && physH <= 1334) {
+        return { label: 'IPHONE LEGACY', gpu, tierIdx: 0, dprCap: 1.0, view: 102, fogStart: 22, fogEnd: 112, lodStart: 8, lodRange: 22 };
+      }
+      if (dpr <= 2.1 || (sw === 414 && physH <= 1792)) {
+        return { label: 'IPHONE 11 / XR', gpu, tierIdx: 1, dprCap: 1.35, view: 138, fogStart: 32, fogEnd: 152, lodStart: 11, lodRange: 30 };
+      }
+      if (sw >= 428 || physH >= 2556) {
+        return { label: 'IPHONE PRO', gpu, tierIdx: 2, dprCap: 2.0, view: 207, fogStart: 48, fogEnd: 224, lodStart: 18, lodRange: 46 };
+      }
+      return { label: 'IPHONE 12-15', gpu, tierIdx: 1, dprCap: 1.65, view: 162, fogStart: 38, fogEnd: 176, lodStart: 13, lodRange: 36 };
+    }
+    // 2. iPad family
+    if (isIPad) {
+      if (lw >= 1180 || cores >= 8) {
+        return { label: 'IPAD PRO / M-SER', gpu, tierIdx: 3, dprCap: 2.0, view: 252, fogStart: 62, fogEnd: 270, lodStart: 22, lodRange: 52 };
+      }
+      return { label: 'IPAD / AIR', gpu, tierIdx: 2, dprCap: 1.65, view: 198, fogStart: 46, fogEnd: 214, lodStart: 16, lodRange: 42 };
+    }
+    // 3. Mac family (iMac M1, MacBook Pro/Studio, Intel Mac)
+    if (isMac) {
+      if (/m[2-9]\s*(pro|max|ultra)|m[3-9]|studio|pro/i.test(g) || (cores >= 10 && physW >= 2560)) {
+        return { label: 'MAC PRO / STUDIO', gpu, tierIdx: 3, dprCap: 2.0, view: 308, fogStart: 76, fogEnd: 330, lodStart: 30, lodRange: 62 };
+      }
+      if (/apple\s*m|apple\s*gpu/i.test(g) || cores >= 8 || physW >= 2880) {
+        return { label: 'IMAC M1 / MAC M-SER', gpu, tierIdx: 3, dprCap: 2.0, view: 278, fogStart: 68, fogEnd: 298, lodStart: 26, lodRange: 58 };
+      }
+      return { label: 'INTEL MAC', gpu, tierIdx: 2, dprCap: 1.5, view: 207, fogStart: 48, fogEnd: 224, lodStart: 16, lodRange: 44 };
+    }
+    // 4. Dedicated GPU Gaming PC
+    if (/rtx|gtx|radeon\s*rx|arc\s*a|geforce/i.test(g)) {
+      return { label: 'GAMING PC (GPU)', gpu, tierIdx: 3, dprCap: 2.0, view: 330, fogStart: 82, fogEnd: 355, lodStart: 32, lodRange: 66 };
+    }
+    // 5. Android phones & tablets
+    if (isAndroid) {
+      if (ram >= 8 && cores >= 8 && lw >= 800) {
+        return { label: 'ANDROID FLAGSHIP', gpu, tierIdx: 2, dprCap: 1.75, view: 192, fogStart: 46, fogEnd: 208, lodStart: 15, lodRange: 42 };
+      }
+      if (ram >= 4 && cores >= 6) {
+        return { label: 'ANDROID MID', gpu, tierIdx: 1, dprCap: 1.35, view: 141, fogStart: 32, fogEnd: 155, lodStart: 11, lodRange: 30 };
+      }
+      return { label: 'ANDROID LITE', gpu, tierIdx: 0, dprCap: 1.0, view: 102, fogStart: 22, fogEnd: 112, lodStart: 8, lodRange: 22 };
+    }
+    // 6. Chromebook
+    if (isCrOS) {
+      return { label: 'CHROMEBOOK', gpu, tierIdx: 1, dprCap: 1.25, view: 135, fogStart: 30, fogEnd: 148, lodStart: 10, lodRange: 28 };
+    }
+    // 7. Windows Laptop / integrated GPU / general desktop
+    if (isWin && /intel|uhd|iris|vega|graphics/i.test(g)) {
+      return { label: 'WIN LAPTOP (iGPU)', gpu, tierIdx: 2, dprCap: 1.5, view: 210, fogStart: 50, fogEnd: 228, lodStart: 18, lodRange: 46 };
+    }
+    if (cores >= 8 || ram >= 8 || physW >= 2200) {
+      return { label: 'DESKTOP HIGH', gpu, tierIdx: 3, dprCap: 2.0, view: 263, fogStart: 64, fogEnd: 282, lodStart: 24, lodRange: 54 };
+    }
+    return { label: 'STANDARD PC', gpu, tierIdx: 2, dprCap: 1.5, view: 198, fogStart: 46, fogEnd: 214, lodStart: 16, lodRange: 44 };
+  }
+  const deviceProfile = detectDeviceProfile();
+  const baseTier = TIER_LEVELS[deviceProfile.tierIdx] || TIER_LEVELS[2];
   const perfStats = {
-    fps: 60, emaMs: 16.6, tier: 'HIGH', dprCap: 2.0,
-    viewDist: 132, targetView: 132,
-    fogStart: 36, targetFogStart: 36,
-    fogEnd: 148, targetFogEnd: 148,
-    lodStart: 16, targetLodStart: 16,
-    lodRange: 44, targetLodRange: 44,
+    fps: 60, emaMs: 16.6,
+    deviceLabel: deviceProfile.label,
+    maxTierIdx: deviceProfile.tierIdx,
+    curTierIdx: deviceProfile.tierIdx,
+    stableGoodSamples: 0,
+    tier: baseTier.tier, dprCap: deviceProfile.dprCap,
+    viewDist: deviceProfile.view, targetView: deviceProfile.view,
+    fogStart: deviceProfile.fogStart, targetFogStart: deviceProfile.fogStart,
+    fogEnd: deviceProfile.fogEnd, targetFogEnd: deviceProfile.fogEnd,
+    lodStart: deviceProfile.lodStart, targetLodStart: deviceProfile.lodStart,
+    lodRange: deviceProfile.lodRange, targetLodRange: deviceProfile.lodRange,
     frameCount: 0, lastSample: performance.now(), botFrame: 0
   };
   const BZGL = (() => {
@@ -1680,14 +1887,14 @@
       }
     `;
     const fsSrc = `
-      precision mediump float;
+      precision highp float;
       uniform vec3 uCamPos;
       uniform vec3 uFogCol;
       uniform float uFogStart;
       uniform float uFogEnd;
       uniform float uLodStart;
       uniform float uLodRange;
-      uniform float uQuality; // 2.5=ULTRA, 2.0=HIGH, 1.0=MED, 0.0=ECO
+      uniform float uQuality; // 2.0=ULTRA, 1.5=HIGH, 0.9=MED, 0.0=ECO
       varying vec3 vCol;
       varying vec3 vNorm;
       varying vec3 vWPos;
@@ -1701,71 +1908,182 @@
         return fract(p.x * p.y);
       }
 
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        return vnoise(p) * 0.65 + vnoise(p * 2.13 + vec2(7.3, 13.7)) * 0.35;
+      }
+
+      // Soft ACES-inspired filmic tone curve for rich shadows & natural sunlit contrast
+      vec3 acesFilm(vec3 x) {
+        return clamp((x * (2.42 * x + 0.03)) / (x * (2.34 * x + 0.56) + 0.14), 0.0, 1.0);
+      }
+
       void main() {
         vec3 N = normalize(vNorm);
-        vec3 L = normalize(vec3(0.42, 0.34, 0.84));
+        vec3 L = normalize(vec3(0.52, 0.36, 0.77));
         vec3 V = normalize(uCamPos - vWPos);
 
-        float ndl = max(dot(N, L), 0.0);
-        float hemi = 0.5 + 0.5 * N.z;
-        vec3 sunCol = vec3(1.06, 1.02, 0.94);
-        vec3 skyFill = vec3(0.76, 0.84, 0.98) * hemi;
-        vec3 gndFill = vec3(0.56, 0.50, 0.45) * (1.0 - hemi);
-        vec3 lit = vCol * (0.48 + ndl * 0.58 * sunCol + (skyFill + gndFill) * 0.24);
+        // Tier-scaled shader detail so ULTRA (iMac M1 / PC) looks unmistakably sharper & richer than MED/ECO
+        float qTex = clamp(uQuality / 1.5, 0.25, 1.0);
+        float qHi = clamp((uQuality - 0.6) / 1.4, 0.0, 1.0);
+        float lodTex = clamp(1.0 - (vDist - uLodStart) / max(1.0, uLodRange), 0.0, 1.0) * qTex;
 
-        // Distance-based shader LOD: crisp textures up close, smoothly fades afar to stop lag & shimmer
-        float lodTex = clamp(1.0 - (vDist - uLodStart) / max(1.0, uLodRange), 0.0, 1.0) * clamp(uQuality, 0.0, 1.0);
-        float specStrength = 0.0;
+        vec3 albedo = vCol;
+        float bumpX = 0.0;
+        float bumpY = 0.0;
+        float specStrength = 0.06;
+        float shininess = 24.0;
+        float ao = 1.0;
 
-        if (lodTex > 0.02) {
-          if (vKind < 0.5) {
-            vec2 gp = vWPos.xy;
-            float n = (hash21(floor(gp * 8.0)) - 0.5) * 0.085;
-            float tileEdge = smoothstep(0.02, 0.06, min(fract(gp.x * 0.5), 1.0 - fract(gp.x * 0.5)))
-                           * smoothstep(0.02, 0.06, min(fract(gp.y * 0.5), 1.0 - fract(gp.y * 0.5)));
-            lit *= (1.0 + n * lodTex) * mix(1.0, mix(0.89, 1.0, tileEdge), lodTex);
-            specStrength = 0.04;
-          } else if (vKind < 1.5) {
-            float u = abs(N.x) > 0.5 ? vWPos.y : vWPos.x;
-            float v = vWPos.z;
-            float course = step(0.05, fract(v * 2.5));
-            float brickShift = mod(floor(v * 2.5), 2.0) * 0.5;
-            float mortarX = step(0.035, fract(u * 1.4 + brickShift));
-            float grain = (hash21(floor(vec2(u * 7.0, v * 7.0))) - 0.5) * 0.09;
-            float mortar = mix(0.84, 1.0, course * mortarX);
-            lit *= mix(1.0, mortar + grain, lodTex * 0.82);
-            float ao = mix(0.68, 1.0, smoothstep(0.0, 0.65, vWPos.z));
-            lit *= ao;
-            specStrength = 0.07;
-          } else if (vKind < 2.5) {
-            vec2 rp = vWPos.xy;
-            float n = (hash21(floor(rp * 6.0)) - 0.5) * 0.07;
-            float rib = mix(0.92, 1.0, smoothstep(0.03, 0.08, min(fract(rp.x), 1.0 - fract(rp.x))));
-            lit *= (1.0 + n * lodTex) * mix(1.0, rib, lodTex * 0.7);
-            specStrength = 0.14;
-          } else if (vKind < 3.5) {
-            float u = abs(N.x) > 0.5 ? vWPos.y : vWPos.x;
-            float mull = step(0.08, fract(u * 3.0)) * step(0.08, fract(vWPos.z * 2.5));
-            lit *= mix(0.45, 1.15, mull);
-            specStrength = 0.55;
-          } else if (vKind < 5.5 && vKind > 4.5) {
-            lit *= 1.06;
-            specStrength = 0.18;
+        if (vKind < 0.5) {
+          // Ground: weathered asphalt/stone slabs + beveled tile seams + organic grit & dust patches
+          vec2 gp = vWPos.xy;
+          float macro = fbm(gp * 0.28);
+          albedo *= mix(0.84, 1.12, macro);
+          if (lodTex > 0.02) {
+            float pebble = fbm(gp * 3.4);
+            float patchN = fbm(gp * 0.62 + vec2(4.2, 9.1));
+            float fine = (hash21(floor(gp * 20.0)) - 0.5) * 0.16 * qHi;
+            float subtleGrid = smoothstep(0.0, 0.025, min(fract(gp.x * 0.25), 1.0 - fract(gp.x * 0.25)))
+                             * smoothstep(0.0, 0.025, min(fract(gp.y * 0.25), 1.0 - fract(gp.y * 0.25)));
+            albedo *= mix(1.0, mix(0.90, 1.0, subtleGrid) * mix(0.80, 1.18, pebble * 0.65 + patchN * 0.35) + fine, lodTex);
+            bumpX = (pebble - 0.5) * 0.65 * lodTex;
+            bumpY = (vnoise(gp * 4.2 + 3.1) - 0.5) * 0.65 * lodTex;
           }
-        } else if (vKind < 1.5 && vKind > 0.5) {
-          lit *= mix(0.76, 1.0, smoothstep(0.0, 0.65, vWPos.z));
+          specStrength = 0.10;
+          shininess = 18.0;
+        } else if (vKind < 1.5) {
+          // Walls: deep bumped masonry / concrete panels, vertical rain streaks & strong ground-contact AO
+          float u = abs(N.x) > 0.5 ? vWPos.y : vWPos.x;
+          float v = vWPos.z;
+          float streak = fbm(vec2(u * 0.9, v * 0.22));
+          float macro = fbm(vec2(u * 0.32, v * 0.32));
+          albedo *= mix(0.80, 1.14, macro) * mix(0.86, 1.06, streak);
+          // Strong grounded contact shadow where walls meet the floor
+          ao *= mix(0.36, 1.0, smoothstep(0.0, 1.35, v));
+          // Distinct architectural under-ledge shadow bands every ~3m
+          ao *= mix(0.80, 1.0, smoothstep(0.0, 0.38, fract(v * 0.34)));
+
+          if (lodTex > 0.02) {
+            float rowF = v * 2.2;
+            float row = floor(rowF);
+            float rv = fract(rowF);
+            float shift = mod(row, 2.0) * 0.5;
+            float colF = u * 1.15 + shift;
+            float ru = fract(colF);
+            float brickId = hash21(vec2(floor(colF), row));
+            float mH = smoothstep(0.03, 0.11, min(rv, 1.0 - rv));
+            float mV = smoothstep(0.02, 0.08, min(ru, 1.0 - ru));
+            float mortar = mH * mV;
+            float grain = (fbm(vec2(u * 6.5, v * 6.5)) - 0.5) * 0.22;
+            float brickVar = mix(0.82, 1.16, brickId);
+            vec3 brickCol = albedo * brickVar * (1.0 + grain);
+            vec3 mortarCol = albedo * 0.52;
+            albedo = mix(albedo, mix(mortarCol, brickCol, mortar), lodTex * 0.92);
+            bumpX = ((smoothstep(0.0, 0.12, ru) - smoothstep(0.88, 1.0, ru)) * 0.85 + grain * 0.65) * lodTex;
+            bumpY = ((smoothstep(0.0, 0.14, rv) - smoothstep(0.86, 1.0, rv)) * 0.85 + grain * 0.65) * lodTex;
+          }
+          specStrength = 0.12;
+          shininess = 20.0;
+        } else if (vKind < 2.5) {
+          // Rooftops: corrugated metal ribs + weathered gravel tar patches
+          vec2 rp = vWPos.xy;
+          float macro = fbm(rp * 0.45);
+          albedo *= mix(0.86, 1.12, macro);
+          if (lodTex > 0.02) {
+            float ribPhase = sin(rp.x * 16.0);
+            float rib = 0.5 + 0.5 * ribPhase;
+            float panel = smoothstep(0.02, 0.07, min(fract(rp.y * 0.5), 1.0 - fract(rp.y * 0.5)));
+            float grit = (fbm(rp * 7.0) - 0.5) * 0.14;
+            albedo *= mix(1.0, mix(0.82, 1.14, rib) * mix(0.75, 1.0, panel) + grit, lodTex * 0.85);
+            bumpX = cos(rp.x * 16.0) * 0.55 * lodTex;
+          }
+          specStrength = 0.28;
+          shininess = 32.0;
+        } else if (vKind < 3.5) {
+          // Windows: dark recessed frames, diagonal sky reflection & glossy glass specular
+          float u = abs(N.x) > 0.5 ? vWPos.y : vWPos.x;
+          float ru = fract(u * 2.6);
+          float rv = fract(vWPos.z * 2.2);
+          float frame = smoothstep(0.05, 0.12, min(ru, 1.0 - ru)) * smoothstep(0.06, 0.13, min(rv, 1.0 - rv));
+          float skyRefl = clamp(0.35 + 0.65 * rv + 0.22 * sin(u * 3.0 + vWPos.z * 2.0), 0.0, 1.25);
+          vec3 glassCol = mix(albedo * 0.65, vec3(0.58, 0.78, 0.96) * skyRefl, 0.52);
+          albedo = mix(vec3(0.10, 0.12, 0.15), glassCol, frame);
+          specStrength = 0.95 * frame;
+          shininess = 64.0;
+        } else if (vKind > 4.5 && vKind < 5.5) {
+          // Architectural trim bevels, pilasters, cornices & rooftop metal props
+          albedo *= 1.08 * mix(0.90, 1.10, fbm(vWPos.xy * 1.4 + vWPos.z * 1.2));
+          specStrength = 0.36;
+          shininess = 38.0;
+        } else if (vKind > 5.5) {
+          // Bold directional cast ground shadow with cool sky-blue tint & soft penumbra fade
+          float sN = vnoise(vWPos.xy * 1.4);
+          albedo = mix(vCol * 0.32, vec3(0.06, 0.10, 0.18), 0.52) * mix(0.90, 1.05, sN);
+          ao = 0.58;
+          specStrength = 0.0;
         }
 
-        if (uQuality > 0.5 && specStrength > 0.01 && vDist < 48.0) {
+        // Apply tangent-space procedural bump perturbation so textures catch real directional sunlight!
+        vec3 T = abs(N.z) > 0.7 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 0.0, 1.0), N));
+        vec3 B = normalize(cross(N, T));
+        vec3 Nb = normalize(N - (T * bumpX + B * bumpY) * 0.42);
+
+        // Smooth 3-Zone Distance LOD:
+        // Zone 1 (near): full bump, weathering & reflections
+        // Zone 2 (mid / extra 50% distance): simple clean shading, zero shimmer
+        // Zone 3 (ultra-far): extra-simple silhouette blending seamlessly into sun-lit horizon haze
+        float farSimple = smoothstep(uLodStart + uLodRange * 0.85, uFogEnd * 0.72, vDist);
+        float extraSimple = smoothstep(uFogEnd * 0.68, uFogEnd * 0.96, vDist);
+        vec3 Nuse = mix(Nb, N, farSimple);
+
+        // Bold, unmistakable cinematic sun vs. cool sky-blue shadow contrast!
+        float ndl = max(dot(Nuse, L), 0.0);
+        float wrap = clamp((dot(Nuse, L) + 0.16) / 1.16, 0.0, 1.0);
+        float hemi = 0.5 + 0.5 * Nuse.z;
+        vec3 sunCol = vec3(1.30, 1.12, 0.88);
+        vec3 skyFill = vec3(0.38, 0.54, 0.86) * hemi;
+        vec3 gndBounce = vec3(0.34, 0.27, 0.21) * (1.0 - hemi);
+        vec3 rim = vec3(0.75, 0.86, 1.0) * pow(1.0 - max(dot(Nuse, V), 0.0), 2.8) * 0.24 * qHi * (1.0 - farSimple);
+
+        vec3 shadeFactor = 0.16 + (skyFill + gndBounce) * 0.52 + (ndl * 0.96 + wrap * 0.12) * sunCol;
+        // Extra-simple ultra-far silhouette flattens micro-shading smoothly so distant skyline never shimmers
+        shadeFactor = mix(shadeFactor, vec3(0.62, 0.64, 0.70), extraSimple * 0.65);
+        vec3 lit = albedo * shadeFactor * mix(ao, 1.0, extraSimple * 0.55);
+        lit += rim * ao;
+
+        // Crisp Blinn-Phong sunlight specular glint scaled by tier
+        if (uQuality > 0.4 && specStrength > 0.02 && vDist < 76.0) {
           vec3 H = normalize(L + V);
-          float spec = pow(max(dot(N, H), 0.0), 22.0) * specStrength;
-          lit += sunCol * spec * clamp(1.0 - vDist / 48.0, 0.0, 1.0);
+          float spec = pow(max(dot(Nb, H), 0.0), shininess) * specStrength;
+          lit += sunCol * spec * clamp(1.0 - vDist / 76.0, 0.0, 1.0) * ao;
         }
 
-        vec3 baseOut = mix(lit, vCol * 1.18, vEmissive * 0.9);
+        // Emissive neon strips/windows stay vivid and punchy
+        vec3 baseOut = mix(lit, vCol * 1.42, vEmissive * 0.92);
+        baseOut = mix(baseOut, acesFilm(baseOut * 1.14), 0.90);
+        // Natural outdoor vibrance boost so biome colors feel rich, warm, and alive instead of muted gray
+        float luma = dot(baseOut, vec3(0.299, 0.587, 0.114));
+        baseOut = clamp(mix(vec3(luma), baseOut, 1.24), 0.0, 1.0);
+
+        // Seamless horizon fog with golden sun-scatter glow fading cleanly to 100% before far clip (zero popping!)
         float fogLin = clamp((vDist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
-        float fogT = clamp(fogLin * fogLin * 0.88 + fogLin * 0.16, 0.0, 0.84);
-        vec3 finalCol = mix(baseOut, uFogCol, fogT * (1.0 - vEmissive * 0.85));
+        float fogT = smoothstep(0.0, 1.0, fogLin);
+        fogT = fogT * fogT * 0.72 + fogT * 0.28;
+        vec3 viewDir = normalize(vWPos - uCamPos);
+        float sunGlow = pow(max(dot(viewDir, L), 0.0), 5.0);
+        vec3 horizonFog = mix(uFogCol, uFogCol * 0.82 + vec3(0.32, 0.22, 0.12), sunGlow * 0.55);
+        vec3 finalCol = mix(baseOut, horizonFog, fogT * (1.0 - vEmissive * 0.85));
         gl_FragColor = vec4(finalCol, 1.0);
       }
     `;
@@ -1782,7 +2100,7 @@
     if (!vs || !fs) return { ok: false };
     const prog = gl.createProgram();
     gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return { ok: false };
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('GL link error:', gl.getProgramInfoLog(prog)); return { ok: false }; }
 
     const loc = {
       aPos: gl.getAttribLocation(prog, 'aPos'),
@@ -1839,19 +2157,20 @@
           const pts = q.pts;
           if (!pts || pts.length < 3) continue;
           const rgb = hexToRGB(q.col);
-          let n = quadNormal(pts);
+          let n = q.norm ? q.norm : quadNormal(pts);
           if (isGround || q.kind === 'top' || q.kind === 'roofTop') n = [0, 0, 1];
           else if (q.kind === 'ceil') n = [0, 0, -1];
-          const kindCode = isGround ? 0 : (q.isWindow ? 3 : q.kind === 'ladder' ? 4 : q.kind === 'trim' ? 5 : (q.kind === 'top' || q.kind === 'roofTop') ? 2 : 1);
+          const kindCode = isGround ? 0 : (q.kind === 'win' || q.isWindow ? 3 : q.kind === 'ladder' ? 4 : q.kind === 'trim' ? 5 : q.kind === 'shadow' ? 6 : (q.kind === 'top' || q.kind === 'roofTop') ? 2 : 1);
           const em = (q.isWindow && m.palette === 'neon') ? 1.0 : (q.kind === 'ladder' && m.palette === 'neon' ? 0.88 : 0.0);
           for (let t = 1; t < pts.length - 1; t++) {
             pushVert(tris, pts[0], rgb, n, em, kindCode);
             pushVert(tris, pts[t], rgb, n, em, kindCode);
             pushVert(tris, pts[t + 1], rgb, n, em, kindCode);
           }
-          if (!q.isWindow && q.kind !== 'ladder' && q.kind !== 'trim' && (!isGround || m.palette === 'neon')) {
-            const ec = isGround ? [0.13, 0.83, 0.93] : [rgb[0] * 0.45, rgb[1] * 0.45, rgb[2] * 0.45];
-            const eEm = (isGround && m.palette === 'neon') ? 0.85 : 0.0;
+          // Only draw crisp cyber-grid lines on Neon City — no cartoon black wireframe lines on realistic maps!
+          if (m.palette === 'neon' && !q.isWindow && q.kind !== 'ladder' && q.kind !== 'trim' && q.kind !== 'shadow') {
+            const ec = isGround ? [0.13, 0.83, 0.93] : [rgb[0] * 0.52, rgb[1] * 0.65, rgb[2] * 0.85];
+            const eEm = isGround ? 0.85 : 0.0;
             for (let e = 0; e < pts.length; e++) {
               const a = pts[e], b = pts[(e + 1) % pts.length];
               pushVert(edges, [a[0], a[1], a[2] + (isGround ? 0.005 : 0.0)], ec, n, eEm, 5);
@@ -1860,15 +2179,32 @@
           }
         }
       };
+      const shadowFaces = [], winFaces = [], solidFaces = [];
+      for (let i = 0; i < m.mesh.faces.length; i++) {
+        const q = m.mesh.faces[i];
+        if (q.kind === 'shadow') shadowFaces.push(q);
+        else if (q.kind === 'win' || q.isWindow) winFaces.push(q);
+        else solidFaces.push(q);
+      }
+      const gStart = 0;
       addQuadList(m.mesh.ground, true);
-      addQuadList(m.mesh.faces, false);
+      const gCount = (tris.length / 11) - gStart;
+      const shStart = tris.length / 11;
+      addQuadList(shadowFaces, false);
+      const shCount = (tris.length / 11) - shStart;
+      const sStart = tris.length / 11;
+      addQuadList(solidFaces, false);
+      const sCount = (tris.length / 11) - sStart;
+      const wStart = tris.length / 11;
+      addQuadList(winFaces, false);
+      const wCount = (tris.length / 11) - wStart;
       const triBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, triBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris), gl.STATIC_DRAW);
       const edgeBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edges), gl.STATIC_DRAW);
-      const rec = { buf: triBuf, count: tris.length / 11, edgeBuf, edgeCount: edges.length / 11 };
+      const rec = { buf: triBuf, count: tris.length / 11, gStart, gCount, shStart, shCount, sStart, sCount, wStart, wCount, edgeBuf, edgeCount: edges.length / 11 };
       buffers.set(m, rec);
       return rec;
     };
@@ -1922,7 +2258,7 @@
       gl.uniform1f(loc.uFocalY, (focalPx * 2) / Math.max(1, h));
       gl.uniform2f(loc.uShake, (shakeX * 2) / Math.max(1, w), -((shakeY + bobY) * 2) / Math.max(1, h));
       gl.uniform1f(loc.uNear, 0.14);
-      gl.uniform1f(loc.uFar, perfStats.viewDist + 28.0);
+      gl.uniform1f(loc.uFar, Math.max(300.0, perfStats.fogEnd + 35.0));
       gl.uniform3f(loc.uFogCol, fr / 255, fg / 255, fb / 255);
       gl.uniform1f(loc.uFogStart, perfStats.fogStart);
       gl.uniform1f(loc.uFogEnd, perfStats.fogEnd);
@@ -1930,7 +2266,18 @@
       gl.uniform1f(loc.uLodRange, perfStats.lodRange);
       gl.uniform1f(loc.uQuality, perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
 
-      gl.drawArrays(gl.TRIANGLES, 0, rec.count);
+      // Ordered zero-flicker draw passes: ground -> shadows -> solid 3D walls/trim -> windows
+      gl.depthMask(false);
+      if (rec.gCount > 0) gl.drawArrays(gl.TRIANGLES, rec.gStart, rec.gCount);
+      if (rec.shCount > 0) gl.drawArrays(gl.TRIANGLES, rec.shStart, rec.shCount);
+      gl.depthMask(true);
+      if (rec.sCount > 0) gl.drawArrays(gl.TRIANGLES, rec.sStart, rec.sCount);
+      if (rec.wCount > 0) {
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(-2.0, -2.0);
+        gl.drawArrays(gl.TRIANGLES, rec.wStart, rec.wCount);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+      }
       if (rec.edgeCount > 0 && perfStats.tier !== 'ECO') {
         gl.bindBuffer(gl.ARRAY_BUFFER, rec.edgeBuf);
         gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
@@ -1942,7 +2289,261 @@
       return true;
     };
 
-    return { ok: true, renderWorld, hexToRGB };
+    // --- Full 3D Articulated WebGL Operator Bodies (Walk 360° around every bot & online player!) ---
+    const actorBuf = gl.createBuffer();
+    const aVerts = [];
+    const pushABox = (px, py, pz, ang, lx0, ly0, lz0, lx1, ly1, lz1, col, em = 0.0, kind = 5) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const rgb = Array.isArray(col) ? col : hexToRGB(col);
+      // Local X = forward (facing direction), Local Y = right, Local Z = up
+      const xf = (x, y, z) => [px + x * ca - y * sa, py + x * sa + y * ca, pz + z];
+      const nf = (nx, ny, nz) => [nx * ca - ny * sa, nx * sa + ny * ca, nz];
+      const v000 = xf(lx0, ly0, lz0), v100 = xf(lx1, ly0, lz0), v110 = xf(lx1, ly1, lz0), v010 = xf(lx0, ly1, lz0);
+      const v001 = xf(lx0, ly0, lz1), v101 = xf(lx1, ly0, lz1), v111 = xf(lx1, ly1, lz1), v011 = xf(lx0, ly1, lz1);
+      const q = (a, b, c, d, n, sh = 1.0) => {
+        const cr = Math.min(1, rgb[0] * sh), cg = Math.min(1, rgb[1] * sh), cb = Math.min(1, rgb[2] * sh);
+        aVerts.push(
+          a[0],a[1],a[2],cr,cg,cb,n[0],n[1],n[2],em,kind,
+          b[0],b[1],b[2],cr,cg,cb,n[0],n[1],n[2],em,kind,
+          c[0],c[1],c[2],cr,cg,cb,n[0],n[1],n[2],em,kind,
+          a[0],a[1],a[2],cr,cg,cb,n[0],n[1],n[2],em,kind,
+          c[0],c[1],c[2],cr,cg,cb,n[0],n[1],n[2],em,kind,
+          d[0],d[1],d[2],cr,cg,cb,n[0],n[1],n[2],em,kind
+        );
+      };
+      q(v001, v101, v111, v011, nf(0, 0, 1), 1.06);   // top
+      q(v000, v010, v110, v100, nf(0, 0, -1), 0.72);  // bottom
+      q(v100, v110, v111, v101, nf(1, 0, 0), 1.02);   // front
+      q(v010, v000, v001, v011, nf(-1, 0, 0), 0.88);  // back
+      q(v000, v100, v101, v001, nf(0, -1, 0), 0.92);  // left
+      q(v110, v010, v011, v111, nf(0, 1, 0), 0.96);   // right
+    };
+
+    // Real 8-sided rounded 3D cylinder helper (no blocky cube heads/limbs!)
+    const pushACyl = (px, py, pz, ang, cx, cy, z0, z1, rBot, rTop, col, em = 0.0, kind = 5, segs = 8) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const rgb = Array.isArray(col) ? col : hexToRGB(col);
+      const xf = (x, y, z) => [px + x * ca - y * sa, py + x * sa + y * ca, pz + z];
+      const nf = (nx, ny, nz) => [nx * ca - ny * sa, nx * sa + ny * ca, nz];
+      const topC = xf(cx, cy, z1), botC = xf(cx, cy, z0);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const b0 = xf(cx + c0 * rBot, cy + s0 * rBot, z0);
+        const b1 = xf(cx + c1 * rBot, cy + s1 * rBot, z0);
+        const t0 = xf(cx + c0 * rTop, cy + s0 * rTop, z1);
+        const t1 = xf(cx + c1 * rTop, cy + s1 * rTop, z1);
+        const am = (a0 + a1) * 0.5;
+        const nSide = nf(Math.cos(am), Math.sin(am), 0.12);
+        const sh = 0.84 + 0.24 * Math.max(0, Math.cos(am - 0.6));
+        const cr = Math.min(1, rgb[0] * sh), cg = Math.min(1, rgb[1] * sh), cb = Math.min(1, rgb[2] * sh);
+        aVerts.push(
+          b0[0],b0[1],b0[2],cr,cg,cb,nSide[0],nSide[1],nSide[2],em,kind,
+          b1[0],b1[1],b1[2],cr,cg,cb,nSide[0],nSide[1],nSide[2],em,kind,
+          t1[0],t1[1],t1[2],cr,cg,cb,nSide[0],nSide[1],nSide[2],em,kind,
+          b0[0],b0[1],b0[2],cr,cg,cb,nSide[0],nSide[1],nSide[2],em,kind,
+          t1[0],t1[1],t1[2],cr,cg,cb,nSide[0],nSide[1],nSide[2],em,kind,
+          t0[0],t0[1],t0[2],cr,cg,cb,nSide[0],nSide[1],nSide[2],em,kind
+        );
+        // Top cap
+        const nt = nf(0, 0, 1);
+        const tr = Math.min(1, rgb[0] * 1.08), tg = Math.min(1, rgb[1] * 1.08), tb = Math.min(1, rgb[2] * 1.08);
+        aVerts.push(
+          topC[0],topC[1],topC[2],tr,tg,tb,nt[0],nt[1],nt[2],em,kind,
+          t0[0],t0[1],t0[2],tr,tg,tb,nt[0],nt[1],nt[2],em,kind,
+          t1[0],t1[1],t1[2],tr,tg,tb,nt[0],nt[1],nt[2],em,kind
+        );
+        // Bottom cap
+        const nb = nf(0, 0, -1);
+        const br = Math.min(1, rgb[0] * 0.72), bg = Math.min(1, rgb[1] * 0.72), bb = Math.min(1, rgb[2] * 0.72);
+        aVerts.push(
+          botC[0],botC[1],botC[2],br,bg,bb,nb[0],nb[1],nb[2],em,kind,
+          b1[0],b1[1],b1[2],br,bg,bb,nb[0],nb[1],nb[2],em,kind,
+          b0[0],b0[1],b0[2],br,bg,bb,nb[0],nb[1],nb[2],em,kind
+        );
+      }
+    };
+
+    const renderActors = (actors, playerTeam) => {
+      if (lost || !actors || actors.length === 0) return;
+      aVerts.length = 0;
+      for (let i = 0; i < actors.length; i++) {
+        const b = actors[i];
+        if (!b || b.alive === false) continue;
+        const bx = b.x, by = b.y, bz = b.z || 0;
+        const ang = Number.isFinite(b.angle) ? b.angle : Math.atan2((map.heights.length * 0.5) - by, (map.heights.length * 0.5) - bx);
+        const bh = (typeof botHash === 'function') ? botHash(b) : (i * 2654435761) >>> 0;
+        const vStyle = bh % 6;
+        const headgear = (bh >>> 3) % 4;
+        const faceStyle = (bh >>> 5) % 3;
+        const eyeStyle = (bh >>> 7) % 4;
+        const skinIdx = (bh >>> 9) % 5;
+        const bw = 0.94 + (((bh >>> 12) % 15) / 100);
+        const bhScale = (0.96 + (((bh >>> 16) % 10) / 100)) * (b.crouching ? 0.74 : 1.0);
+        const hasAnt = ((bh >>> 20) & 1) === 1;
+        const hasTwinPack = ((bh >>> 21) & 1) === 1;
+        const hasMedPatch = ((bh >>> 22) & 1) === 1;
+
+        const isAlly = b.team === (playerTeam || 'blue');
+        const isSolo = b.team === 'solo';
+        const _green = (typeof devTest !== 'undefined' && devTest.greenOnline && b.isRealPeer);
+        const allySuits  = ['#1e40af', '#1d4ed8', '#155e75', '#334155', '#1e3a8a', '#2563eb'];
+        const enemySuits = ['#3f4a3c', '#574837', '#3f3f46', '#2f4538', '#5c3c2e', '#4b5563'];
+        const soloSuits  = ['#78350f', '#713f12', '#52525b', '#44403c', '#854d0e', '#3f3f46'];
+        const vestOpts   = ['#1f2937', '#262b24', '#292524', '#18181b', '#362e26', '#1e293b'];
+        const gearOpts   = ['#475569', '#6b5b47', '#52525b', '#7c6a52', '#334155', '#5c5346'];
+        const skins      = ['#d8a982', '#c29064', '#a97349', '#7d5131', '#55341e'];
+
+        const suit = _green ? '#16a34a' : b.hitFlash > 0 ? '#f87171' : isAlly ? allySuits[vStyle] : isSolo ? soloSuits[vStyle] : enemySuits[vStyle];
+        const vest = _green ? '#14532d' : b.hitFlash > 0 ? '#dc2626' : vestOpts[(vStyle + 1) % vestOpts.length];
+        const gear = _green ? '#4ade80' : isAlly ? '#3b526b' : gearOpts[(vStyle + 2) % gearOpts.length];
+        const accent = _green ? '#86efac' : isAlly ? '#38bdf8' : isSolo ? '#fbbf24' : '#f97316';
+        const visor = _green ? '#bbf7d0' : isAlly ? '#0ea5e9' : isSolo ? '#facc15' : '#ef4444';
+        const skin = skins[skinIdx];
+        const boot = '#111827';
+        const metal = '#334155';
+
+        const stride = Math.sin(b.walkPhase || 0) * 0.14;
+        const S = (v) => v * bhScale;
+        const W = (v) => v * bw;
+
+        // 1. Boots & Articulated Legs (swings dynamically in 3D space!)
+        // Left rounded 3D leg + boot + kneepad + cargo holster
+        pushABox(bx, by, bz, ang, stride - 0.08, -W(0.16), 0.0, stride + 0.15, -W(0.04), S(0.095), boot);
+        pushACyl(bx, by, bz, ang, stride, -W(0.10), S(0.09), S(0.48), W(0.068), W(0.082), suit, 0, 5, 8);
+        pushABox(bx, by, bz, ang, stride + 0.065, -W(0.14), S(0.24), stride + 0.105, -W(0.06), S(0.35), vest);
+        pushABox(bx, by, bz, ang, stride - 0.05, -W(0.20), S(0.30), stride + 0.05, -W(0.155), S(0.43), gear);
+        // Right rounded 3D leg + boot + kneepad + side pouch
+        pushABox(bx, by, bz, ang, -stride - 0.08, W(0.04), 0.0, -stride + 0.15, W(0.16), S(0.095), boot);
+        pushACyl(bx, by, bz, ang, -stride, W(0.10), S(0.09), S(0.48), W(0.068), W(0.082), suit, 0, 5, 8);
+        pushABox(bx, by, bz, ang, -stride + 0.065, W(0.06), S(0.24), -stride + 0.105, W(0.14), S(0.35), vest);
+        pushABox(bx, by, bz, ang, -stride - 0.05, W(0.155), S(0.30), -stride + 0.05, W(0.20), S(0.43), gear);
+
+        // 2. Pelvis, Utility Belt & Silver Buckle
+        pushABox(bx, by, bz, ang, -0.10, -W(0.17), S(0.46), 0.10, W(0.17), S(0.56), suit);
+        pushABox(bx, by, bz, ang, -0.115, -W(0.185), S(0.49), 0.115, W(0.185), S(0.55), '#0b0f14');
+        pushABox(bx, by, bz, ang, 0.11, -0.035, S(0.495), 0.13, 0.035, S(0.545), '#cbd5e1');
+
+        // 3. Sculpted Torso, Shoulders & 3D Ballistic Plate Carrier Vest (all 360°!)
+        pushABox(bx, by, bz, ang, -0.10, -W(0.18), S(0.55), 0.10, W(0.18), S(0.82), suit);
+        // Shoulders + team accent stripes
+        pushABox(bx, by, bz, ang, -0.09, -W(0.24), S(0.68), 0.09, -W(0.16), S(0.83), vest);
+        pushABox(bx, by, bz, ang, -0.09, W(0.16), S(0.68), 0.09, W(0.24), S(0.83), vest);
+        pushABox(bx, by, bz, ang, -0.07, -W(0.25), S(0.73), 0.07, -W(0.235), S(0.77), accent, 0.25);
+        pushABox(bx, by, bz, ang, -0.07, W(0.235), S(0.73), 0.07, W(0.25), S(0.77), accent, 0.25);
+        // Front & Back ballistic armor plates
+        pushABox(bx, by, bz, ang, 0.09, -W(0.15), S(0.57), 0.145, W(0.15), S(0.80), vest);
+        pushABox(bx, by, bz, ang, -0.145, -W(0.15), S(0.57), -0.09, W(0.15), S(0.80), vest);
+        // 3 protruding front rifle mag pouches + chest team patch
+        for (let m = -1; m <= 1; m++) {
+          pushABox(bx, by, bz, ang, 0.14, m * 0.085 - 0.032, S(0.58), 0.175, m * 0.085 + 0.032, S(0.68), gear);
+        }
+        pushABox(bx, by, bz, ang, 0.142, -0.055, S(0.71), 0.165, 0.055, S(0.76), accent, 0.22);
+        if (hasMedPatch) {
+          pushABox(bx, by, bz, ang, 0.145, W(0.065), S(0.715), 0.168, W(0.13), S(0.775), '#f8fafc');
+          pushABox(bx, by, bz, ang, 0.150, W(0.088), S(0.725), 0.172, W(0.107), S(0.765), '#ef4444');
+        }
+
+        // 4. Full 3D Tactical Backpack on Back (visible when walking behind bots & online players!)
+        pushABox(bx, by, bz, ang, -0.29, -W(0.145), S(0.53), -0.13, W(0.145), S(0.80), gear);
+        pushABox(bx, by, bz, ang, -0.30, -W(0.12), S(0.80), -0.14, W(0.12), S(0.87), vest); // top bedroll
+        if (hasAnt) pushABox(bx, by, bz, ang, -0.22, -W(0.11), S(0.78), -0.20, -W(0.09), S(1.06), '#0f172a');
+        if (hasTwinPack) pushABox(bx, by, bz, ang, -0.22, W(0.09), S(0.78), -0.20, W(0.11), S(1.00), '#1e293b');
+
+        // 5. Arms extending forward + Full 3D Weapon Model
+        // Left support arm
+        pushABox(bx, by, bz, ang, 0.0, -W(0.22), S(0.66), 0.26, -W(0.14), S(0.74), suit);
+        pushABox(bx, by, bz, ang, 0.22, -W(0.16), S(0.66), 0.29, -W(0.08), S(0.72), boot); // gloved hand
+        // Right trigger arm
+        pushABox(bx, by, bz, ang, 0.0, W(0.14), S(0.65), 0.24, W(0.22), S(0.73), suit);
+        pushABox(bx, by, bz, ang, 0.16, W(0.05), S(0.65), 0.24, W(0.14), S(0.72), boot); // gloved hand
+
+        // 3D Weapon Model pointing straight along b.angle!
+        const wId = b.weapon ? b.weapon.id : 'm4a1';
+        const gLen = (wId === 'l96' || wId === 'barrett') ? 0.72 : wId === 'g18' ? 0.28 : 0.48;
+        pushABox(bx, by, bz, ang, 0.14, W(0.02), S(0.67), 0.14 + gLen * 0.62, W(0.09), S(0.74), metal); // receiver
+        pushABox(bx, by, bz, ang, 0.14 + gLen * 0.56, W(0.042), S(0.695), 0.14 + gLen, W(0.068), S(0.722), '#0f172a'); // barrel
+        if (wId !== 'g18') {
+          pushABox(bx, by, bz, ang, 0.26, W(0.038), S(0.58), 0.32, W(0.072), S(0.67), '#0f172a'); // magazine
+          pushABox(bx, by, bz, ang, 0.22, W(0.035), S(0.74), (wId === 'l96' || wId === 'barrett') ? 0.48 : 0.34, W(0.075), S(0.785), '#111827'); // optic
+          pushABox(bx, by, bz, ang, 0.33, W(0.045), S(0.75), 0.35, W(0.065), S(0.775), '#38bdf8', 0.8); // lens
+        }
+        if (b.muzzle > 0) {
+          pushABox(bx, by, bz, ang, 0.14 + gLen, W(0.0), S(0.65), 0.26 + gLen, W(0.11), S(0.77), '#fef08a', 1.0);
+        }
+
+        // 6. Rounded 3D Neck, Head, Face Style, Earcups, 4 Unique 3D Headgear & 4 Eye/Visor Styles
+        pushACyl(bx, by, bz, ang, 0, 0, S(0.80), S(0.88), 0.062, 0.056, '#1e293b', 0, 5, 8); // rounded neck gaiter
+        pushACyl(bx, by, bz, ang, 0, 0, S(0.86), S(1.04), 0.098, 0.104, faceStyle === 1 ? '#18181b' : skin, 0, 5, 10); // rounded 3D head
+        if (faceStyle === 0) pushABox(bx, by, bz, ang, 0.085, -0.096, S(0.86), 0.106, 0.096, S(0.945), vest); // gaiter mask
+        if (faceStyle === 2) pushABox(bx, by, bz, ang, 0.088, -0.085, S(0.865), 0.102, 0.085, S(0.925), '#2e251f'); // stubble
+        // Comms headset earcups on sides
+        pushABox(bx, by, bz, ang, -0.04, -0.125, S(0.90), 0.04, -0.092, S(0.99), gear);
+        pushABox(bx, by, bz, ang, -0.04, 0.092, S(0.90), 0.04, 0.125, S(0.99), gear);
+
+        // 3D Headgear
+        if (headgear === 0) {
+          // Rounded dome FAST ballistic helmet + front NVG mount
+          pushACyl(bx, by, bz, ang, 0, 0, S(0.97), S(1.05), 0.126, 0.114, vest, 0, 5, 10);
+          pushACyl(bx, by, bz, ang, 0, 0, S(1.05), S(1.095), 0.114, 0.068, vest, 0, 5, 10);
+          pushABox(bx, by, bz, ang, 0.105, -0.03, S(1.00), 0.142, 0.03, S(1.055), '#0f172a');
+        } else if (headgear === 1) {
+          // Rounded wide-brimmed tactical recon boonie hat
+          pushACyl(bx, by, bz, ang, 0, 0, S(0.99), S(1.018), 0.185, 0.180, suit, 0, 5, 10);
+          pushACyl(bx, by, bz, ang, 0, 0, S(1.018), S(1.095), 0.115, 0.102, gear, 0, 5, 10);
+        } else if (headgear === 2) {
+          // Patrol cap / beret with front bill
+          pushABox(bx, by, bz, ang, -0.11, -0.105, S(1.00), 0.11, 0.105, S(1.075), suit);
+          pushABox(bx, by, bz, ang, 0.08, -0.095, S(0.995), 0.165, 0.095, S(1.018), '#0f172a');
+          pushABox(bx, by, bz, ang, 0.05, 0.02, S(1.025), 0.115, 0.065, S(1.055), accent, 0.45);
+        } else {
+          // Stealth recon hood / cowl
+          pushABox(bx, by, bz, ang, -0.125, -0.12, S(0.86), 0.075, 0.12, S(1.09), suit);
+          pushABox(bx, by, bz, ang, -0.12, -0.12, S(1.05), 0.12, 0.12, S(1.10), vest);
+        }
+
+        // Rear helmet counterweight battery pouch (clearly marks the back of the head!)
+        pushABox(bx, by, bz, ang, -0.145, -0.055, S(0.955), -0.105, 0.055, S(1.025), '#0f172a');
+        pushABox(bx, by, bz, ang, -0.150, -0.025, S(0.980), -0.142, 0.025, S(1.005), accent, 0.35);
+
+        // 3D Eye/Visor gear on front face
+        if (eyeStyle === 0) {
+          pushABox(bx, by, bz, ang, 0.092, -0.088, S(0.945), 0.122, 0.088, S(0.995), '#020617');
+          pushABox(bx, by, bz, ang, 0.105, -0.074, S(0.955), 0.128, 0.074, S(0.988), visor, 0.78);
+        } else if (eyeStyle === 1) {
+          pushABox(bx, by, bz, ang, 0.095, -0.078, S(0.952), 0.122, -0.012, S(0.988), visor, 0.55);
+          pushABox(bx, by, bz, ang, 0.095, 0.012, S(0.952), 0.122, 0.078, S(0.988), visor, 0.55);
+        } else if (eyeStyle === 2) {
+          // Dual-tube glowing NVG optics sticking out forward!
+          pushABox(bx, by, bz, ang, 0.095, -0.068, S(0.955), 0.165, -0.018, S(1.005), '#0f172a');
+          pushABox(bx, by, bz, ang, 0.095, 0.018, S(0.955), 0.165, 0.068, S(1.005), '#0f172a');
+          pushABox(bx, by, bz, ang, 0.160, -0.056, S(0.967), 0.174, -0.030, S(0.993), '#4ade80', 0.95);
+          pushABox(bx, by, bz, ang, 0.160, 0.030, S(0.967), 0.174, 0.056, S(0.993), '#4ade80', 0.95);
+        } else {
+          pushABox(bx, by, bz, ang, 0.092, -0.065, S(0.962), 0.112, -0.025, S(0.984), '#0f172a');
+          pushABox(bx, by, bz, ang, 0.092, 0.025, S(0.962), 0.112, 0.065, S(0.984), '#0f172a');
+        }
+      }
+      if (aVerts.length === 0) return;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, actorBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(aVerts), gl.DYNAMIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos);
+      gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol);
+      gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm);
+      gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta);
+      gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.depthMask(true);
+      gl.drawArrays(gl.TRIANGLES, 0, aVerts.length / 11);
+    };
+
+    return { ok: true, renderWorld, renderActors, hexToRGB };
   })();
 
   // --- Procedural Textures (Walls + Real TOP-OF-OBJECT Surfaces!) ---
@@ -2597,6 +3198,7 @@
       sniperAmmo: WEAPONS[5].mag, pistolAmmo: WEAPONS[6].mag,
       unstuckDir: Math.random() < 0.5 ? 1 : -1,
       unstuckTimer: 0,
+      angle: Math.atan2((map.heights.length * 0.5) - pos[1], (map.heights.length * 0.5) - pos[0]),
       guardAngle: Math.random() * Math.PI * 2,
       lastSeenX: null, lastSeenY: null, lastSeenTimer: 0,
       wp: null, wpT: 0
@@ -2844,7 +3446,7 @@
       const bSc = config.mode==='ctf' ? (match.ctfBlue||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domBlue||0) : (match.tdmBlue||0);
       const rSc = config.mode==='ctf' ? (match.ctfRed||0) : (config.mode==='dom'||config.mode==='hardpoint') ? (match.domRed||0) : (match.tdmRed||0);
       dbg.classList.add('active');
-      txt.textContent = `POS: ${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}\nTEAM: ${(player.team||'blue').toUpperCase()} | HOST: ${isMatchHost()?`YES (${onlineState.device})`:'NO'}\nPEERS: ${onlineState.peers.size} | MODE: ${config.mode.toUpperCase()}\nSCORE B/R: ${bSc} - ${rSc}\nFPS: ${perfStats.fps} | GFX: ${perfStats.tier} | VIEW: ${Math.round(perfStats.viewDist)}m` + traceBlock;
+      txt.textContent = `POS: ${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}\nTEAM: ${(player.team||'blue').toUpperCase()} | HOST: ${isMatchHost()?`YES (${onlineState.device})`:'NO'}\nPEERS: ${onlineState.peers.size} | MODE: ${config.mode.toUpperCase()}\nSCORE B/R: ${bSc} - ${rSc}\nDEVICE: ${perfStats.deviceLabel}\nFPS: ${perfStats.fps} | GFX: ${perfStats.tier} | VIEW: ${Math.round(perfStats.viewDist)}m` + traceBlock;
     } else {
       dbg.classList.remove('active');
       txt.textContent = '';
@@ -3794,6 +4396,17 @@
         const dx = wx - b.x, dy = wy - b.y, d = Math.hypot(dx, dy) || 1;
         const ox = b.x, oy = b.y;
         moveWithCollision(b, (dx / d) * spd * dt, (dy / d) * spd * dt, 0.26);
+        const mvX = b.x - ox, mvY = b.y - oy;
+        if (Math.hypot(mvX, mvY) > 0.002) {
+          const tgtAng = Math.atan2(mvY, mvX);
+          if (!Number.isFinite(b.angle)) b.angle = tgtAng;
+          else {
+            let da = tgtAng - b.angle;
+            while (da > Math.PI) da -= Math.PI * 2;
+            while (da < -Math.PI) da += Math.PI * 2;
+            b.angle += da * Math.min(1, dt * 10);
+          }
+        }
         if (Math.hypot(b.x - ox, b.y - oy) < spd * dt * 0.25) {
           b.wp = null; b.wpT = 0;
           b.unstuckTimer += dt;
@@ -3874,6 +4487,8 @@
             const roleRate = b.role === 'atk' ? 1.15 : 1.32;
             b.fireCd = Math.max(iv, iv * roleRate * skill.reaction);
             b.muzzle = 0.1; b.pingTimer = 2.6;
+            // Always face toward the target when shooting!
+            b.angle = Math.atan2(target.y - b.y, target.x - b.x);
             const pd = Math.hypot(player.x - b.x, player.y - b.y);
             if (pd < 24) { const allyVol = (b.team === (player.team||'blue') && pd < 4.5) ? 0.48 : 1.0; AudioFX.shot(b.weapon.sfx, Math.max(0.10, 0.42*(1-pd/26)) * allyVol); }
 
@@ -4093,7 +4708,23 @@
       focal, W, H, shakeX, shakeY, bobY
     ));
     if (useGL) {
-      // Transparent overlay canvas so the GPU-accelerated WebGL 3D world shines straight through!
+      // Render FULL 3D articulated WebGL bodies for every bot & online player (walk 360° around them!)
+      const glActors = [];
+      for (let i = 0; i < bots.length; i++) if (bots[i] && bots[i].alive !== false) glActors.push(bots[i]);
+      if (onlineState.enabled) {
+        for (const [pid, pr] of onlineState.peers) {
+          if (pr.alive === false) continue;
+          const pTeam = (onlineState.assignedTeams && onlineState.assignedTeams[pid]) || pr.team || 'blue';
+          glActors.push({
+            peerId: pid, id: pid, name: pr.name || 'PLAYER', x: pr.x, y: pr.y, z: pr.z || 0,
+            angle: pr.angle || 0, team: pTeam, alive: true, crouching: Boolean(pr.crouching),
+            walkPhase: pr.walkPhase || 0, hitFlash: pr.hitFlash || 0, muzzle: pr.muzzle || 0,
+            weapon: WEAPONS[pr.weaponIdx || 0], isRealPeer: true
+          });
+        }
+      }
+      BZGL.renderActors(glActors, player.team || 'blue');
+      // Transparent overlay canvas so the GPU-accelerated WebGL 3D world & 3D operators shine straight through!
       ctx.clearRect(0, 0, W, H);
     } else {
       // Fallback sky gradient for non-WebGL browsers
@@ -4233,17 +4864,18 @@
           const samples = [0.92, 0.72, 0.50, 0.28, 0.10];
           const vis = samples.map(f => hasRawLOS(player.x, player.y, eyeZ, x, y, z + cH * f));
           if (!vis[0] && !vis[1] && !vis[2] && !vis[3] && !vis[4]) return;
+          if (cp3.z < 4.5 && !hasRawLOS(player.x, player.y, eyeZ, x, y, z + cH * 0.55) && !hasRawLOS(player.x, player.y, eyeZ, x, y, z + cH * 0.86)) return;
           // Also compute left/right close-range corner clipping so close enemies can't bleed past wall edges!
           let clipL = 0, clipR = 1;
-          if (cp3.z < 10) {
+          if (cp3.z >= 1.2 && cp3.z < 10) {
             const pLen = Math.max(0.001, Math.hypot(dx, dy));
             const px = -dy / pLen * 0.18, py = dx / pLen * 0.18;
             const probeZ = z + cH * (vis[1] ? 0.72 : vis[0] ? 0.90 : 0.50);
             const seeL = hasRawLOS(player.x, player.y, eyeZ, x - px, y - py, probeZ);
             const seeR = hasRawLOS(player.x, player.y, eyeZ, x + px, y + py, probeZ);
             if (!seeL && !seeR && !vis[1] && !vis[0]) return;
-            if (!seeL) clipL = 0.28;
-            if (!seeR) clipR = 0.72;
+            if (!seeL && seeR) clipL = 0.24;
+            if (!seeR && seeL) clipR = 0.76;
           }
           // Compute exact visible vertical band [topFrac, botFrac] from top of head (0) to feet (1)
           let firstVis = -1, lastVis = -1;
@@ -4281,7 +4913,10 @@
         const floorY = H * 0.5 - it.cp3.y * inv + bobY + shakeY;
         const baseH = Math.abs(inv);
         if (sx < -baseH || sx > W + baseH) continue;
-        if (it.kind === 'bot') drawBotSprite(it.ref, sx, floorY, baseH, it.cp3.z, it.extra && it.extra.visClip, Boolean(it.extra && it.extra.isKillerOutline));
+        if (it.kind === 'bot') {
+          if (useGL) drawBotBadgesOnly(it.ref, sx, floorY, baseH, it.cp3.z, Boolean(it.extra && it.extra.isKillerOutline));
+          else drawBotSprite(it.ref, sx, floorY, baseH, it.cp3.z, it.extra && it.extra.visClip, Boolean(it.extra && it.extra.isKillerOutline));
+        }
         else if (it.kind === 'pickup') drawPickupSprite(it.ref, sx, floorY, baseH);
         else if (it.kind === 'grenade') drawGrenadeSprite(it.ref, sx, floorY, baseH);
         else if (it.kind === 'spark') drawSparkSprite(it.ref, sx, floorY, baseH);
@@ -4400,48 +5035,91 @@
     if (state === 'playing') drawMinimap();
   }
 
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr);
+    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr);
+    c.quadraticCurveTo(x, y, x + rr, y);
+    c.closePath();
+  }
+
   function drawFlagSprite(label, col, sx, floorY, h, dist = 0) {
-    const top = floorY - h * 1.15;
+    const t = performance.now() * 0.004;
+    const poleH = Math.max(24, h * 1.18);
+    const top = floorY - poleH;
+    const pw = Math.max(2.5, Math.min(6, h * 0.032));
     ctx.save();
-    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(sx - 1.5, top, 3, h * 1.15);
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(sx+1,top); ctx.lineTo(sx+Math.max(16,h*0.34),top+Math.max(8,h*0.14)); ctx.lineTo(sx+1,top+Math.max(16,h*0.28)); ctx.closePath(); ctx.fill();
-    const by = Math.max(46, top - 16);
-    ctx.fillStyle='rgba(8,12,18,0.88)'; ctx.strokeStyle=col; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.arc(sx,by,12,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle=col; ctx.font='bold 12px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(label,sx,by+0.5);
-    if (dist > 1) { ctx.fillStyle='rgba(255,255,255,0.88)'; ctx.font='bold 9px monospace'; ctx.fillText(`${Math.round(dist)}m`, sx, by + 18); }
+    // Soft ground contact shadow + weighted metal base plate
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath(); ctx.ellipse(sx, floorY, Math.max(6, h * 0.14), Math.max(2.5, h * 0.035), 0, 0, Math.PI * 2); ctx.fill();
+    const bg = ctx.createLinearGradient(sx - h*0.09, floorY, sx + h*0.09, floorY);
+    bg.addColorStop(0, '#1e293b'); bg.addColorStop(0.5, '#64748b'); bg.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.ellipse(sx, floorY - 1, Math.max(5, h * 0.095), Math.max(2, h * 0.025), 0, 0, Math.PI * 2); ctx.fill();
+    // Brushed chrome/steel pole with cylindrical highlight
+    const pg = ctx.createLinearGradient(sx - pw * 0.5, top, sx + pw * 0.5, top);
+    pg.addColorStop(0, '#64748b'); pg.addColorStop(0.35, '#f8fafc'); pg.addColorStop(0.7, '#94a3b8'); pg.addColorStop(1, '#334155');
+    ctx.fillStyle = pg;
+    ctx.fillRect(sx - pw * 0.5, top, pw, poleH);
+    // Animated waving multi-segment cloth banner with fold shading
+    const fw = Math.max(22, h * 0.44);
+    const fh = Math.max(15, h * 0.27);
+    const segs = 6;
+    for (let i = 0; i < segs; i++) {
+      const f0 = i / segs, f1 = (i + 1) / segs;
+      const x0 = sx + pw * 0.45 + fw * f0;
+      const x1 = sx + pw * 0.45 + fw * f1;
+      const w0 = Math.sin(t + f0 * 3.8) * fh * 0.16 * f0;
+      const w1 = Math.sin(t + f1 * 3.8) * fh * 0.16 * f1;
+      const taper0 = 1 - f0 * 0.26, taper1 = 1 - f1 * 0.26;
+      const fold = 0.78 + 0.30 * Math.cos(t + f0 * 4.2);
+      ctx.fillStyle = shadeHex(col, fold);
+      ctx.beginPath();
+      ctx.moveTo(x0, top + fh * 0.05 + w0);
+      ctx.lineTo(x1, top + fh * 0.05 + w1);
+      ctx.lineTo(x1, top + fh * 0.05 + fh * taper1 + w1);
+      ctx.lineTo(x0, top + fh * 0.05 + fh * taper0 + w0);
+      ctx.closePath();
+      ctx.fill();
+      // Gold top/bottom stitched trim
+      ctx.fillStyle = 'rgba(254,240,138,0.65)';
+      ctx.fillRect(x0, top + fh * 0.05 + w0, x1 - x0 + 0.6, Math.max(1, fh * 0.07));
+    }
+    // Gold finial sphere cap on top of pole
+    const fr = Math.max(3, pw * 1.15);
+    const fg = ctx.createRadialGradient(sx - fr * 0.3, top - fr * 0.3, fr * 0.1, sx, top, fr);
+    fg.addColorStop(0, '#fef9c3'); fg.addColorStop(0.45, '#f59e0b'); fg.addColorStop(1, '#78350f');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(sx, top, fr, 0, Math.PI * 2); ctx.fill();
+    // Glowing tactical waypoint badge
+    const by = Math.max(46, top - 20);
+    ctx.shadowColor = col; ctx.shadowBlur = 10;
+    ctx.fillStyle = 'rgba(7,11,18,0.90)'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, by, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 12px ui-monospace, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sx, by + 0.5);
+    if (dist > 1) {
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = 'bold 9.5px ui-monospace, monospace';
+      ctx.fillText(`${Math.round(dist)}m`, sx, by + 20);
+    }
     ctx.restore();
   }
 
-  function drawBotSprite(b, sx, floorY, h, dist, visClip = null, isKillerOutline = false) {
-    const _crouch = b.crouching ? 0.72 : 1.0; const sh = h * 0.94 * _crouch, sw = h * 0.94 * 0.44, top = floorY - sh + Math.sin(b.walkPhase)*(sh*0.015);
+  function drawBotBadgesOnly(b, sx, floorY, h, dist, isKillerOutline = false) {
+    const _crouch = b.crouching ? 0.72 : 1.0;
+    const sh = h * 0.94 * _crouch;
+    const sw = h * 0.94 * 0.46;
+    const top = floorY - sh;
     const isAlly = b.team === (player.team || 'blue');
     ctx.save();
-    if (visClip) {
-      const rx0 = sx - sw * 0.9 + sw * 1.8 * visClip.left;
-      const rx1 = sx - sw * 0.9 + sw * 1.8 * visClip.right;
-      const ry0 = top - sh * 0.45 + (sh * 1.45) * (visClip.top <= 0.01 ? 0 : (0.31 + visClip.top * 0.69));
-      const ry1 = top + sh * visClip.bot;
-      ctx.beginPath();
-      ctx.rect(rx0, ry0, Math.max(1, rx1 - rx0), Math.max(1, ry1 - ry0));
-      ctx.clip();
-    }
-    ctx.globalAlpha = Math.max(0.30, 1 - dist / Math.max(58, perfStats.viewDist * 0.95));
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(sx, floorY, sw*0.48, Math.max(3,sh*0.06), 0, 0, Math.PI*2); ctx.fill();
-    const _green = devTest.greenOnline && b.isRealPeer;
-    const suit = _green ? '#22c55e' : b.hitFlash>0?'#fca5a5':isAlly?'#1d4ed8':'#4a4e43';
-    const vest = _green ? '#16a34a' : b.hitFlash>0?'#ef4444':isAlly?'#0f172a':'#2a2d29';
-    ctx.fillStyle=suit; ctx.fillRect(sx-sw*0.28,top+sh*0.58,sw*0.22,sh*0.36); ctx.fillRect(sx+sw*0.06,top+sh*0.58,sw*0.22,sh*0.36);
-    ctx.fillStyle=suit; ctx.fillRect(sx-sw*0.34,top+sh*0.22,sw*0.68,sh*0.4);
-    ctx.fillStyle=vest; ctx.fillRect(sx-sw*0.28,top+sh*0.25,sw*0.56,sh*0.32);
-    ctx.fillStyle='#0f1215'; if (b.weapon && b.weapon.id === 'l96') ctx.fillRect(sx-sw*0.12,top+sh*0.36,sw*0.92,Math.max(2,sh*0.06)); else if (b.weapon && b.weapon.id === 'g18') ctx.fillRect(sx+sw*0.06,top+sh*0.39,sw*0.36,Math.max(2,sh*0.07)); else ctx.fillRect(sx-sw*0.12,top+sh*0.38,sw*0.56,sh*0.08);
-    if (b.muzzle>0) { ctx.fillStyle='#fde047'; ctx.beginPath(); ctx.arc(sx+sw*0.46,top+sh*0.41,Math.max(4,sw*0.18),0,Math.PI*2); ctx.fill(); }
-    ctx.fillStyle='#c79b73'; ctx.beginPath(); ctx.arc(sx,top+sh*0.15,sw*0.21,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle='#1f2428'; ctx.beginPath(); ctx.arc(sx,top+sh*0.11,sw*0.23,Math.PI,0); ctx.fill();
-    ctx.fillStyle = isAlly ? '#38bdf8' : b.team==='solo' ? '#fbbf24' : '#ef4444';
-    ctx.fillRect(sx-sw*0.14,top+sh*0.13,sw*0.28,Math.max(2,sh*0.032));
-    // Team indicator triangle above allies / damaged enemies
     if (b.carryingFlag) {
       const fc = b.team === 'blue' ? '#ef4444' : '#38bdf8';
       const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.2;
@@ -4451,21 +5129,376 @@
     }
     if (isAlly) {
       ctx.fillStyle = b.following ? '#34d399' : '#38bdf8';
-      ctx.beginPath(); ctx.moveTo(sx,top-6); ctx.lineTo(sx-6,top-15); ctx.lineTo(sx+6,top-15); ctx.closePath(); ctx.fill();
-      if (dist < 18) {
+      ctx.beginPath(); ctx.moveTo(sx, top - 6); ctx.lineTo(sx - 6, top - 15); ctx.lineTo(sx + 6, top - 15); ctx.closePath(); ctx.fill();
+      if (dist < 22) {
         ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = b.following ? '#34d399' : '#93c5fd';
-        ctx.fillText(b.following ? 'SQUAD' : (b.archetype==='sniper'?'SNP':b.archetype==='hider'?'HIDE':b.role==='atk'?'ATK':'DEF'), sx, top - 19);
+        ctx.fillText(b.following ? 'SQUAD' : (b.isRealPeer ? (b.name || 'ALLY') : (b.archetype === 'sniper' ? 'SNP' : b.archetype === 'hider' ? 'HIDE' : b.role === 'atk' ? 'ATK' : 'DEF')), sx, top - 19);
       }
     } else {
       if (b.hp < b.maxHp && dist < 24) {
-        const bw=Math.max(24,sw*0.85); ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.fillRect(sx-bw/2,top-10,bw,4);
-        ctx.fillStyle='#ef4444'; ctx.fillRect(sx-bw/2,top-10,bw*Math.max(0,b.hp/b.maxHp),4);
+        const bw = Math.max(24, sw * 0.85);
+        ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(sx - bw / 2, top - 10, bw, 4);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(sx - bw / 2, top - 10, bw * Math.max(0, b.hp / b.maxHp), 4);
+      }
+      if (!isAlly && b.team !== 'solo' && dist < 18) {
+        ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = b.role === 'atk' ? '#fb923c' : '#fca5a5';
+        ctx.fillText(b.isRealPeer ? (b.name || 'ENEMY') : (b.archetype === 'sniper' ? 'SNP' : b.archetype === 'hider' ? 'HIDE' : (b.role === 'atk' ? 'ATK' : 'DEF')), sx, top - 15);
+      }
+    }
+    if (b.isRealPeer && b.isPaused) {
+      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fbbf24';
+      ctx.fillText('PAUSED', sx, top - 28);
+    }
+    if (isKillerOutline) {
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = Math.max(2.5, Math.min(5, sw * 0.09));
+      ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 12;
+      ctx.strokeRect(sx - sw * 0.56, top - sh * 0.04, sw * 1.12, sh * 1.04);
+      ctx.shadowBlur = 0;
+      const secsK = deathTrace ? Math.max(1, Math.ceil((deathTrace.expiresAt - performance.now()) / 1000)) : 0;
+      const tag = `KILLER • ${deathTrace ? deathTrace.shotsTaken : 1} SHOT${deathTrace && deathTrace.shotsTaken === 1 ? '' : 'S'} (${secsK}s)`;
+      ctx.font = 'bold 11px ui-monospace, monospace';
+      const tw = ctx.measureText(tag).width + 10;
+      ctx.fillStyle = 'rgba(2,6,23,0.9)'; ctx.fillRect(sx - tw / 2, top - sh * 0.04 - 20, tw, 17);
+      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.2; ctx.strokeRect(sx - tw / 2, top - sh * 0.04 - 20, tw, 17);
+      ctx.fillStyle = '#86efac'; ctx.textAlign = 'center'; ctx.fillText(tag, sx, top - sh * 0.04 - 8);
+    }
+    ctx.restore();
+  }
+
+  function botHash(b) {
+    const key = String((b && (b.id || b.peerId || b.name)) || 'bot_0');
+    let hv = 2166136261;
+    for (let i = 0; i < key.length; i++) { hv ^= key.charCodeAt(i); hv = Math.imul(hv, 16777619); }
+    return hv >>> 0;
+  }
+
+  function drawBotSprite(b, sx, floorY, h, dist, visClip = null, isKillerOutline = false) {
+    // Deterministic per-bot operator identity so EVERY bot looks unmistakably unique all match!
+    const bh = botHash(b);
+    const vStyle = bh % 6;
+    const headgear = (bh >>> 3) % 4;   // 0=FAST helmet, 1=boonie hat, 2=patrol cap/beret, 3=hood/cowl
+    const faceStyle = (bh >>> 5) % 3;  // 0=gaiter mask, 1=full balaclava, 2=unmasked w/ stubble
+    const eyeStyle = (bh >>> 7) % 4;   // 0=full goggles, 1=ballistic shades, 2=dual NVG tubes, 3=open eyes
+    const skinIdx = (bh >>> 9) % 5;
+    const buildW = 0.94 + (((bh >>> 12) % 15) / 100); // 0.94..1.08 shoulder width
+    const buildH = 0.96 + (((bh >>> 16) % 10) / 100); // 0.96..1.05 height
+    const hasAnt = ((bh >>> 20) & 1) === 1;
+    const hasTwinPack = ((bh >>> 21) & 1) === 1;
+    const hasMedPatch = ((bh >>> 22) & 1) === 1;
+
+    const _crouch = b.crouching ? 0.72 : 1.0;
+    const sh = h * 0.94 * _crouch * buildH;
+    const sw = h * 0.94 * 0.46 * buildW;
+    const walkSin = Math.sin(b.walkPhase || 0);
+    const bob = Math.abs(walkSin) * (sh * 0.018);
+    const top = floorY - sh + bob;
+    const isAlly = b.team === (player.team || 'blue');
+    const isSolo = b.team === 'solo';
+    const highDetail = dist < 28 && sh > 26;
+    ctx.save();
+    if (visClip) {
+      const rx0 = sx - sw * 0.95 + sw * 1.9 * visClip.left;
+      const rx1 = sx - sw * 0.95 + sw * 1.9 * visClip.right;
+      const ry0 = top - sh * 0.45 + (sh * 1.45) * (visClip.top <= 0.01 ? 0 : (0.31 + visClip.top * 0.69));
+      const ry1 = top + sh * visClip.bot;
+      ctx.beginPath();
+      ctx.rect(rx0, ry0, Math.max(1, rx1 - rx0), Math.max(1, ry1 - ry0));
+      ctx.clip();
+    }
+    ctx.globalAlpha = dist > perfStats.viewDist * 0.98 ? 0 : Math.max(0.18, 1 - Math.max(0, dist - perfStats.viewDist * 0.35) / Math.max(40, perfStats.viewDist * 0.65));
+
+    // Layered soft contact shadow on ground
+    const sg = ctx.createRadialGradient(sx, floorY, sw * 0.05, sx, floorY, sw * 0.56);
+    sg.addColorStop(0, 'rgba(0,0,0,0.58)'); sg.addColorStop(0.65, 'rgba(0,0,0,0.28)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(sx, floorY, sw * 0.58, Math.max(3, sh * 0.075), 0, 0, Math.PI * 2); ctx.fill();
+
+    // Unique per-bot tactical colorways while preserving instant team readability!
+    const _green = devTest.greenOnline && b.isRealPeer;
+    const allySuits  = ['#1e40af', '#1d4ed8', '#155e75', '#334155', '#1e3a8a', '#2563eb'];
+    const enemySuits = ['#3f4a3c', '#574837', '#3f3f46', '#2f4538', '#5c3c2e', '#4b5563'];
+    const soloSuits  = ['#78350f', '#713f12', '#52525b', '#44403c', '#854d0e', '#3f3f46'];
+    const vestOpts   = ['#1f2937', '#262b24', '#292524', '#18181b', '#362e26', '#1e293b'];
+    const gearOpts   = ['#475569', '#6b5b47', '#52525b', '#7c6a52', '#334155', '#5c5346'];
+    const baseSuit = _green ? '#16a34a' : b.hitFlash > 0 ? '#f87171' : isAlly ? allySuits[vStyle] : isSolo ? soloSuits[vStyle] : enemySuits[vStyle];
+    const suitLit  = shadeHex(baseSuit, 1.32);
+    const suitDark = shadeHex(baseSuit, 0.58);
+    const vestCol  = _green ? '#14532d' : b.hitFlash > 0 ? '#dc2626' : vestOpts[(vStyle + 1) % vestOpts.length];
+    const vestHi   = shadeHex(vestCol, 1.48);
+    const gearTan  = _green ? '#4ade80' : isAlly ? '#3b526b' : gearOpts[(vStyle + 2) % gearOpts.length];
+    const accent   = _green ? '#86efac' : isAlly ? '#38bdf8' : isSolo ? '#fbbf24' : '#f97316';
+    const visorCol = _green ? '#bbf7d0' : isAlly ? '#0ea5e9' : isSolo ? '#facc15' : '#ef4444';
+    const skins = [['#f2d2b6','#d8a982','#9c6c4a'], ['#e0b892','#c29064','#7c5332'], ['#c9966b','#a97349','#694125'], ['#a06d46','#7d5131','#4a2d18'], ['#70482c','#55341e','#2f1b0d']];
+    const skin = skins[skinIdx];
+
+    const stride = walkSin * sw * 0.045;
+    const legTop = top + sh * 0.56;
+    const legH = sh * 0.39;
+    const legW = sw * 0.215;
+
+    // 1. Sculpted legs with cylindrical shading, molded kneepads, cargo holsters & lugged combat boots
+    const drawLeg = (lx, dir) => {
+      const ly = legTop + dir * stride * 0.35;
+      const lg = ctx.createLinearGradient(lx, ly, lx + legW, ly);
+      lg.addColorStop(0, suitDark); lg.addColorStop(0.38, suitLit); lg.addColorStop(0.75, baseSuit); lg.addColorStop(1, suitDark);
+      ctx.fillStyle = lg;
+      roundRectPath(ctx, lx, ly, legW, legH * 0.88, legW * 0.28); ctx.fill();
+      if (highDetail) {
+        // Cargo pocket / holster strap on outer thigh
+        ctx.fillStyle = gearTan;
+        roundRectPath(ctx, lx + (dir < 0 ? -legW * 0.08 : legW * 0.62), ly + legH * 0.14, legW * 0.44, legH * 0.24, 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(lx, ly + legH * 0.40, legW, Math.max(1.5, legH * 0.04));
+        // Molded hard-shell tactical kneepad with specular rim
+        ctx.fillStyle = vestCol;
+        roundRectPath(ctx, lx + legW * 0.10, ly + legH * 0.38, legW * 0.80, legH * 0.17, 3); ctx.fill();
+        ctx.fillStyle = vestHi;
+        ctx.fillRect(lx + legW * 0.20, ly + legH * 0.40, legW * 0.60, Math.max(1, legH * 0.04));
+      }
+      // Combat boot with toe highlight & thick tread sole
+      const by = ly + legH * 0.78;
+      const bh = legH * 0.24;
+      const bg = ctx.createLinearGradient(lx, by, lx, by + bh);
+      bg.addColorStop(0, '#334155'); bg.addColorStop(0.55, '#111827'); bg.addColorStop(1, '#030712');
+      ctx.fillStyle = bg;
+      roundRectPath(ctx, lx - legW * 0.06, by, legW * 1.12, bh, Math.max(2, bh * 0.28)); ctx.fill();
+      if (highDetail) {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(lx + legW * 0.08, by + bh * 0.14, legW * 0.82, Math.max(1, bh * 0.16));
+      }
+    };
+    drawLeg(sx - sw * 0.28, -1);
+    drawLeg(sx + sw * 0.065, 1);
+
+    // 2. Sculpted upper torso & rounded shoulders (no sharp square block!)
+    const tX = sx - sw * 0.36, tY = top + sh * 0.21, tW = sw * 0.72, tH = sh * 0.39;
+    const tg = ctx.createLinearGradient(tX, tY, tX + tW, tY);
+    tg.addColorStop(0, suitDark); tg.addColorStop(0.32, suitLit); tg.addColorStop(0.68, baseSuit); tg.addColorStop(1, suitDark);
+    ctx.fillStyle = tg;
+    roundRectPath(ctx, tX, tY, tW, tH, sw * 0.16); ctx.fill();
+
+    // Shoulder pads with team color stripe
+    ctx.fillStyle = vestCol;
+    roundRectPath(ctx, sx - sw * 0.41, tY + tH * 0.04, sw * 0.18, tH * 0.38, sw * 0.08); ctx.fill();
+    roundRectPath(ctx, sx + sw * 0.23, tY + tH * 0.04, sw * 0.18, tH * 0.38, sw * 0.08); ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.fillRect(sx - sw * 0.38, tY + tH * 0.16, sw * 0.12, Math.max(2, tH * 0.08));
+    ctx.fillRect(sx + sw * 0.26, tY + tH * 0.16, sw * 0.12, Math.max(2, tH * 0.08));
+
+    // 3. Layered Ballistic Plate Carrier Vest + Mag Pouches + MOLLE Webbing + Radio Antenna
+    const vX = sx - sw * 0.28, vY = top + sh * 0.23, vW = sw * 0.56, vH = sh * 0.33;
+    const vg = ctx.createLinearGradient(vX, vY, vX + vW, vY + vH);
+    vg.addColorStop(0, vestHi); vg.addColorStop(0.5, vestCol); vg.addColorStop(1, '#090d12');
+    ctx.fillStyle = vg;
+    roundRectPath(ctx, vX, vY, vW, vH, sw * 0.07); ctx.fill();
+    // Shoulder straps
+    ctx.fillStyle = gearTan;
+    ctx.fillRect(vX + vW * 0.10, vY - sh * 0.015, vW * 0.16, vH * 0.35);
+    ctx.fillRect(vX + vW * 0.74, vY - sh * 0.015, vW * 0.16, vH * 0.35);
+
+    if (highDetail) {
+      // Unique shoulder radio antenna / twin-rod pack / medkit patch
+      if (hasAnt) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(vX + vW * 0.08, top + sh * 0.05, Math.max(1.5, sw * 0.025), sh * 0.19);
+      }
+      if (hasTwinPack) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(vX + vW * 0.86, top + sh * 0.09, Math.max(1.5, sw * 0.024), sh * 0.15);
+      }
+      if (hasMedPatch) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(vX + vW * 0.72, vY + vH * 0.18, Math.max(4, vW * 0.16), Math.max(4, vW * 0.16));
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(vX + vW * 0.77, vY + vH * 0.21, Math.max(1.5, vW * 0.06), Math.max(3, vW * 0.10));
+        ctx.fillRect(vX + vW * 0.74, vY + vH * 0.24, Math.max(3, vW * 0.12), Math.max(1.5, vW * 0.04));
+      }
+      // Chest admin pouch & team ID patch
+      ctx.fillStyle = gearTan;
+      roundRectPath(ctx, vX + vW * 0.18, vY + vH * 0.20, vW * 0.64, vH * 0.24, 2); ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.fillRect(vX + vW * 0.32, vY + vH * 0.24, vW * 0.36, Math.max(2, vH * 0.12));
+      // 3 front rifle mag pouches with dark flaps & metallic snap sheen
+      for (let m = 0; m < 3; m++) {
+        const mx = vX + vW * (0.12 + m * 0.27);
+        const my = vY + vH * 0.54;
+        const mw = vW * 0.22, mh = vH * 0.38;
+        ctx.fillStyle = gearTan;
+        roundRectPath(ctx, mx, my, mw, mh, 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.fillRect(mx, my, mw, mh * 0.28);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(mx + 1, my + mh * 0.30, mw - 2, 1);
+      }
+    }
+    // Tactical utility belt + metallic buckle
+    ctx.fillStyle = '#0b0f14';
+    ctx.fillRect(tX + tW * 0.08, top + sh * 0.54, tW * 0.84, Math.max(3, sh * 0.055));
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(sx - sw * 0.06, top + sh * 0.546, sw * 0.12, Math.max(2, sh * 0.04));
+
+    // 4. Sculpted Gloved Arms + Detailed Weapon Model
+    const wY = top + sh * 0.385;
+    const wId = b.weapon ? b.weapon.id : 'm4a1';
+    const gunLen = wId === 'l96' || wId === 'barrett' ? sw * 1.05 : wId === 'g18' ? sw * 0.42 : sw * 0.72;
+    const gunH = Math.max(3.5, sh * 0.068);
+    // Sleeve + gloved hand holding grip
+    ctx.fillStyle = suitDark;
+    roundRectPath(ctx, sx - sw * 0.38, top + sh * 0.29, sw * 0.22, sh * 0.17, 4); ctx.fill();
+    ctx.fillStyle = '#111827';
+    ctx.beginPath(); ctx.arc(sx + sw * 0.02, wY + gunH * 0.7, Math.max(2.5, sw * 0.065), 0, Math.PI * 2); ctx.fill();
+    // Detailed metallic gun body with rail, barrel, magazine & optic
+    const gg = ctx.createLinearGradient(sx, wY, sx, wY + gunH);
+    gg.addColorStop(0, '#64748b'); gg.addColorStop(0.35, '#1e293b'); gg.addColorStop(1, '#020617');
+    ctx.fillStyle = gg;
+    roundRectPath(ctx, sx - sw * 0.14, wY, gunLen * 0.78, gunH, 2); ctx.fill();
+    // Extended barrel + muzzle brake
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(sx - sw * 0.14 + gunLen * 0.72, wY + gunH * 0.24, gunLen * 0.32, Math.max(1.8, gunH * 0.46));
+    if (highDetail) {
+      // Curved magazine + scope/red-dot optic
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(sx + sw * 0.08, wY + gunH * 0.85, gunH * 0.85, gunH * 1.55);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(sx - sw * 0.04, wY - gunH * 0.65, wId === 'l96' || wId === 'barrett' ? gunLen * 0.36 : gunH * 1.8, gunH * 0.65);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(sx - sw * 0.02, wY - gunH * 0.55, Math.max(2, gunH * 0.35), Math.max(1.5, gunH * 0.42));
+    }
+    if (b.muzzle > 0) {
+      const mX = sx - sw * 0.14 + gunLen * 1.04, mY = wY + gunH * 0.45;
+      const mr = Math.max(5, sw * 0.24);
+      const mg = ctx.createRadialGradient(mX, mY, 1, mX, mY, mr);
+      mg.addColorStop(0, '#fff'); mg.addColorStop(0.35, '#fef08a'); mg.addColorStop(0.75, '#f97316'); mg.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mX, mY, mr, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 5. Realistic Head, Face Mask, Comms Headset & FAST Ballistic Helmet with Glowing Goggles
+    const hx = sx, hy = top + sh * 0.14, hr = sw * 0.22;
+    // Neck / tactical balaclava base
+    ctx.fillStyle = '#1e293b';
+    roundRectPath(ctx, hx - hr * 0.72, hy + hr * 0.45, hr * 1.44, hr * 0.85, 3); ctx.fill();
+    // Face / unique skin tone shading
+    const fg = ctx.createRadialGradient(hx - hr * 0.25, hy - hr * 0.15, hr * 0.1, hx, hy, hr);
+    fg.addColorStop(0, skin[0]); fg.addColorStop(0.65, skin[1]); fg.addColorStop(1, skin[2]);
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(hx, hy, hr * 0.92, 0, Math.PI * 2); ctx.fill();
+    // Unique face style (gaiter mask / full balaclava / unmasked w/ beard stubble)
+    if (faceStyle === 0) {
+      ctx.fillStyle = vestCol;
+      ctx.beginPath(); ctx.arc(hx, hy + hr * 0.18, hr * 0.86, 0.12, Math.PI - 0.12); ctx.fill();
+    } else if (faceStyle === 1) {
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath(); ctx.arc(hx, hy + hr * 0.04, hr * 0.93, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(30,24,20,0.42)';
+      ctx.beginPath(); ctx.arc(hx, hy + hr * 0.28, hr * 0.72, 0.15, Math.PI - 0.15); ctx.fill();
+    }
+    // Comms headset earcups
+    ctx.fillStyle = gearTan;
+    roundRectPath(ctx, hx - hr * 1.08, hy - hr * 0.18, hr * 0.30, hr * 0.68, 2); ctx.fill();
+    roundRectPath(ctx, hx + hr * 0.78, hy - hr * 0.18, hr * 0.30, hr * 0.68, 2); ctx.fill();
+    // 4 Unique Headgear Silhouettes: FAST Helmet / Recon Boonie Hat / Patrol Cap / Stealth Hood
+    const hg = ctx.createLinearGradient(hx - hr, hy - hr, hx + hr, hy);
+    hg.addColorStop(0, vestHi); hg.addColorStop(0.45, shadeHex(baseSuit, 0.95)); hg.addColorStop(1, '#0b0f14');
+    ctx.fillStyle = hg;
+    if (headgear === 0) {
+      // FAST ballistic helmet shell
+      ctx.beginPath(); ctx.arc(hx, hy - hr * 0.12, hr * 1.08, Math.PI * 0.94, Math.PI * 0.06, false); ctx.closePath(); ctx.fill();
+      if (highDetail) {
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(hx - hr * 0.24, hy - hr * 0.86, hr * 0.48, hr * 0.34);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(hx - hr * 0.55, hy - hr * 0.92, hr * 0.42, Math.max(1.5, hr * 0.12));
+      }
+    } else if (headgear === 1) {
+      // Wide-brimmed tactical recon boonie hat
+      ctx.fillStyle = shadeHex(baseSuit, 0.85);
+      roundRectPath(ctx, hx - hr * 0.95, hy - hr * 1.05, hr * 1.90, hr * 0.68, hr * 0.25); ctx.fill();
+      ctx.fillStyle = gearTan;
+      ctx.fillRect(hx - hr * 0.95, hy - hr * 0.52, hr * 1.90, Math.max(2, hr * 0.14));
+      ctx.fillStyle = shadeHex(baseSuit, 0.65);
+      ctx.beginPath(); ctx.ellipse(hx, hy - hr * 0.36, hr * 1.52, hr * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (headgear === 2) {
+      // Angled patrol cap / commando beret
+      ctx.fillStyle = shadeHex(baseSuit, 0.92);
+      ctx.beginPath(); ctx.ellipse(hx + hr * 0.08, hy - hr * 0.55, hr * 1.12, hr * 0.56, -0.14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath(); ctx.arc(hx + hr * 0.36, hy - hr * 0.48, Math.max(2, hr * 0.14), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(hx - hr * 0.86, hy - hr * 0.38, hr * 1.72, Math.max(2, hr * 0.18));
+    } else {
+      // Stealth recon hood / cowl framing face
+      ctx.fillStyle = shadeHex(baseSuit, 0.72);
+      ctx.beginPath(); ctx.arc(hx, hy - hr * 0.06, hr * 1.18, Math.PI * 0.80, Math.PI * 0.20, false); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shadeHex(baseSuit, 1.12);
+      ctx.fillRect(hx - hr * 0.45, hy - hr * 1.02, hr * 0.90, Math.max(2, hr * 0.16));
+    }
+    // 4 Unique Visor / Eye Gear Styles
+    const gw = hr * 1.48, gh = Math.max(3, hr * 0.44);
+    if (eyeStyle === 0) {
+      // Full glowing tactical goggles
+      ctx.fillStyle = '#020617';
+      roundRectPath(ctx, hx - gw * 0.52, hy - hr * 0.32, gw * 1.04, gh + 2, gh * 0.42); ctx.fill();
+      const gog = ctx.createLinearGradient(hx - gw * 0.5, hy - hr * 0.3, hx + gw * 0.5, hy);
+      gog.addColorStop(0, shadeHex(visorCol, 1.35)); gog.addColorStop(0.5, visorCol); gog.addColorStop(1, shadeHex(visorCol, 0.55));
+      ctx.fillStyle = gog;
+      roundRectPath(ctx, hx - gw * 0.46, hy - hr * 0.28, gw * 0.92, gh, gh * 0.36); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.58)';
+      ctx.fillRect(hx - gw * 0.32, hy - hr * 0.24, gw * 0.28, Math.max(1, gh * 0.26));
+    } else if (eyeStyle === 1) {
+      // Dual ballistic sunglasses
+      ctx.fillStyle = '#020617';
+      roundRectPath(ctx, hx - hr * 0.68, hy - hr * 0.26, hr * 0.56, gh * 0.85, 2); ctx.fill();
+      roundRectPath(ctx, hx + hr * 0.12, hy - hr * 0.26, hr * 0.56, gh * 0.85, 2); ctx.fill();
+      ctx.fillRect(hx - hr * 0.14, hy - hr * 0.18, hr * 0.28, Math.max(1.5, gh * 0.25));
+      ctx.fillStyle = visorCol;
+      ctx.fillRect(hx - hr * 0.60, hy - hr * 0.20, hr * 0.38, Math.max(1.5, gh * 0.35));
+      ctx.fillRect(hx + hr * 0.20, hy - hr * 0.20, hr * 0.38, Math.max(1.5, gh * 0.35));
+    } else if (eyeStyle === 2) {
+      // Dual-tube glowing NVG night-vision optics
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(hx - hr * 0.30, hy - hr * 0.16, hr * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx + hr * 0.30, hy - hr * 0.16, hr * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = _green ? '#bbf7d0' : '#4ade80';
+      ctx.beginPath(); ctx.arc(hx - hr * 0.30, hy - hr * 0.16, hr * 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx + hr * 0.30, hy - hr * 0.16, hr * 0.15, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Open tactical eyes under shaded brow
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(hx - hr * 0.48, hy - hr * 0.22, hr * 0.32, Math.max(2, hr * 0.12));
+      ctx.fillRect(hx + hr * 0.16, hy - hr * 0.22, hr * 0.32, Math.max(2, hr * 0.12));
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(hx - hr * 0.42, hy - hr * 0.10, hr * 0.20, Math.max(1.5, hr * 0.14));
+      ctx.fillRect(hx + hr * 0.22, hy - hr * 0.10, hr * 0.20, Math.max(1.5, hr * 0.14));
+    }
+
+    // Team indicator triangle / FLAG / role tags (preserved 100%)
+    if (b.carryingFlag) {
+      const fc = b.team === 'blue' ? '#ef4444' : '#38bdf8';
+      const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.2;
+      ctx.fillStyle = fc; ctx.beginPath(); ctx.arc(sx, top - 24, 6 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fef08a';
+      ctx.fillText('FLAG!', sx, top - 34);
+    }
+    if (isAlly) {
+      ctx.fillStyle = b.following ? '#34d399' : '#38bdf8';
+      ctx.beginPath(); ctx.moveTo(sx, top - 6); ctx.lineTo(sx - 6, top - 15); ctx.lineTo(sx + 6, top - 15); ctx.closePath(); ctx.fill();
+      if (dist < 18) {
+        ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = b.following ? '#34d399' : '#93c5fd';
+        ctx.fillText(b.following ? 'SQUAD' : (b.archetype === 'sniper' ? 'SNP' : b.archetype === 'hider' ? 'HIDE' : b.role === 'atk' ? 'ATK' : 'DEF'), sx, top - 19);
+      }
+    } else {
+      if (b.hp < b.maxHp && dist < 24) {
+        const bw = Math.max(24, sw * 0.85);
+        ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(sx - bw / 2, top - 10, bw, 4);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(sx - bw / 2, top - 10, bw * Math.max(0, b.hp / b.maxHp), 4);
       }
       if (!isAlly && b.team !== 'solo' && dist < 16) {
         ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = b.role === 'atk' ? '#fb923c' : '#fca5a5';
-        ctx.fillText(b.archetype==='sniper'?'SNP':b.archetype==='hider'?'HIDE':(b.role === 'atk' ? 'ATK' : 'DEF'), sx, top - 15);
+        ctx.fillText(b.archetype === 'sniper' ? 'SNP' : b.archetype === 'hider' ? 'HIDE' : (b.role === 'atk' ? 'ATK' : 'DEF'), sx, top - 15);
       }
     }
     if (b.isRealPeer && b.isPaused) {
@@ -4496,36 +5529,353 @@
   }
 
   function drawPickupSprite(pk, sx, floorY, h) {
-    const sz=Math.max(10,Math.min(40,h*0.18)), y=floorY-sz*0.8+Math.sin(performance.now()*0.006)*4;
-    ctx.fillStyle=pk.kind==='ammo'?'#10b981':'#f59e0b'; ctx.fillRect(sx-sz/2,y-sz/2,sz,sz*0.72);
-    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.strokeRect(sx-sz/2,y-sz/2,sz,sz*0.72);
+    const t = performance.now() * 0.005;
+    const sz = Math.max(14, Math.min(48, h * 0.22));
+    const bob = Math.sin(t) * 4;
+    const y = floorY - sz * 0.85 + bob;
+    const isAmmo = pk.kind === 'ammo';
+    const col = isAmmo ? '#10b981' : '#f59e0b';
+    const dark = isAmmo ? '#064e3b' : '#78350f';
+    const light = isAmmo ? '#6ee7b7' : '#fde68a';
+    ctx.save();
+    // Pulsing glow ring on ground underneath floating supply crate
+    ctx.fillStyle = isAmmo ? 'rgba(16,185,129,0.28)' : 'rgba(245,158,11,0.28)';
+    ctx.beginPath(); ctx.ellipse(sx, floorY, sz * 0.72 + Math.sin(t) * 2, Math.max(3, sz * 0.16), 0, 0, Math.PI * 2); ctx.fill();
+    // 3D isometric tactical supply crate (beveled lid + front ribs + metal latches + emblem!)
+    const cw = sz * 1.18, ch = sz * 0.76, lx = sx - cw * 0.5, ly = y - ch * 0.5;
+    // Top angled lid
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.moveTo(lx + cw * 0.12, ly - ch * 0.22);
+    ctx.lineTo(lx + cw * 0.88, ly - ch * 0.22);
+    ctx.lineTo(lx + cw, ly);
+    ctx.lineTo(lx, ly);
+    ctx.closePath(); ctx.fill();
+    // Front steel body
+    const cg = ctx.createLinearGradient(lx, ly, lx + cw, ly + ch);
+    cg.addColorStop(0, col); cg.addColorStop(1, dark);
+    ctx.fillStyle = cg;
+    roundRectPath(ctx, lx, ly, cw, ch, 3); ctx.fill();
+    // Corner reinforcement bumpers + dual steel latches
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(lx, ly, cw * 0.14, ch);
+    ctx.fillRect(lx + cw * 0.86, ly, cw * 0.14, ch);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(lx + cw * 0.24, ly - 1, cw * 0.12, ch * 0.28);
+    ctx.fillRect(lx + cw * 0.64, ly - 1, cw * 0.12, ch * 0.28);
+    // Crisp icon inside (ammo bullets or armor chevron)
+    ctx.fillStyle = '#f8fafc';
+    if (isAmmo) {
+      for (let i = 0; i < 3; i++) {
+        ctx.fillRect(sx - cw * 0.18 + i * cw * 0.14, ly + ch * 0.34, Math.max(2, cw * 0.08), ch * 0.42);
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(sx, ly + ch * 0.28);
+      ctx.lineTo(sx + cw * 0.18, ly + ch * 0.44);
+      ctx.lineTo(sx + cw * 0.12, ly + ch * 0.78);
+      ctx.lineTo(sx, ly + ch * 0.88);
+      ctx.lineTo(sx - cw * 0.12, ly + ch * 0.78);
+      ctx.lineTo(sx - cw * 0.18, ly + ch * 0.44);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
   }
+
   function drawGrenadeSprite(g, sx, floorY, h) {
-    const sz=Math.max(5,Math.min(16,h*0.07));
-    ctx.fillStyle=g.kind==='stun'?'#475569':'#3f6212'; ctx.beginPath(); ctx.arc(sx,floorY-sz,sz,0,Math.PI*2); ctx.fill();
+    const sz = Math.max(6, Math.min(18, h * 0.085));
+    const cy = floorY - sz;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(sx, floorY, sz * 0.9, sz * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+    if (g.kind === 'stun') {
+      // Tactical cylindrical flashbang canister with bright blue safety stripe
+      const cg = ctx.createLinearGradient(sx - sz * 0.6, cy, sx + sz * 0.6, cy);
+      cg.addColorStop(0, '#1e293b'); cg.addColorStop(0.4, '#94a3b8'); cg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = cg;
+      roundRectPath(ctx, sx - sz * 0.55, cy - sz * 0.9, sz * 1.1, sz * 1.8, 3); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(sx - sz * 0.55, cy - sz * 0.2, sz * 1.1, sz * 0.35);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(sx - sz * 0.35, cy - sz * 1.1, sz * 0.7, sz * 0.25);
+    } else {
+      // Ribbed olive-drab frag grenade with silver spoon & pin ring
+      const gg = ctx.createRadialGradient(sx - sz * 0.3, cy - sz * 0.3, sz * 0.1, sx, cy, sz);
+      gg.addColorStop(0, '#84cc16'); gg.addColorStop(0.45, '#3f6212'); gg.addColorStop(1, '#1a2e05');
+      ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.ellipse(sx, cy, sz * 0.78, sz * 0.95, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx - sz * 0.72, cy); ctx.lineTo(sx + sz * 0.72, cy); ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(sx - sz * 0.26, cy - sz * 1.18, sz * 0.52, sz * 0.30);
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sx + sz * 0.42, cy - sz * 1.0, sz * 0.24, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
   }
+
   function drawSparkSprite(sp, sx, floorY, h) {
-    ctx.save(); ctx.globalAlpha=(sp.life/sp.maxLife)*0.9; ctx.fillStyle=sp.color;
-    ctx.beginPath(); ctx.arc(sx,floorY-h*0.3,Math.max(4,h*sp.size),0,Math.PI*2); ctx.fill(); ctx.restore();
+    const r = Math.max(4, h * sp.size);
+    const sy = floorY - h * 0.3;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, (sp.life / sp.maxLife) * 0.95);
+    const sg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, r * 1.35);
+    sg.addColorStop(0, '#ffffff');
+    sg.addColorStop(0.4, sp.color);
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(sx, sy, r * 1.35, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   function drawViewmodel(w, bobY) {
-    const ads=player.adsAmt, md=player.mantling?Math.sin((player.mantleTimer/player.mantleDur)*Math.PI)*110:0, rel=player.reloading?Math.sin(player.reloadTimer*4)*26+36:0;
-    ctx.save(); ctx.translate(W*(0.64-ads*0.14)+player.recoil*8, H*(0.97+ads*0.05)+bobY*1.4+player.recoil*18+rel+md);
-    ctx.rotate(-0.04*(1-ads)-player.recoil*0.07+(player.sliding?-0.22:0));
-    const sc=Math.min(W/800,H/450)*1.05; ctx.scale(sc,sc);
-    if (player.muzzle>0) {
-      ctx.save(); ctx.translate(ads>0.5?0:-54, w.viewmodel==='sniper'?-245:-205);
-      const mr=28+Math.random()*18, mg=ctx.createRadialGradient(0,0,4,0,0,mr);
-      mg.addColorStop(0,'#fff'); mg.addColorStop(0.45,'#fde047'); mg.addColorStop(1,'rgba(249,115,22,0)');
-      ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(0,0,mr,0,Math.PI*2); ctx.fill(); ctx.restore();
+    // True 3D perspective-projected first-person viewmodel pointing straight downrange at the crosshair/enemy!
+    const ads = player.adsAmt;
+    const md = player.mantling ? Math.sin((player.mantleTimer / player.mantleDur) * Math.PI) * 0.14 : 0;
+    const rel = player.reloading ? Math.sin(player.reloadTimer * 4.2) * 0.045 + 0.055 : 0;
+    const rec = player.recoil || 0;
+    const slideTilt = player.sliding ? -0.22 : 0;
+
+    // Anchor in camera space: X=right, Y=up, Z=forward (pointing straight toward the enemy!)
+    const baseOffX = (0.205 * (1 - ads)) + rec * 0.012;
+    const baseOffY = (-0.155 * (1 - ads) + (-0.095 * ads)) - (bobY * 0.0016) - rec * 0.018 - rel - md;
+    const baseOffZ = 0.06 - rec * 0.075;
+
+    // Slight inward yaw so the barrel points straight toward the center crosshair/enemy!
+    const yaw = -0.105 * (1 - ads) + slideTilt * 0.4;
+    const pitch = 0.025 * (1 - ads) + rec * 0.14;
+    const roll = slideTilt;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+
+    const focalVM = Math.min(W, H) * 1.12;
+    const cxScreen = W * 0.5 + rec * 3.5;
+    const cyScreen = H * 0.5 + bobY * 0.45 + rec * 5.0;
+
+    const toCam = (lx, ly, lz) => {
+      // Pitch around X (muzzle kick)
+      let x = lx, y = ly * cp - lz * sp, z = ly * sp + lz * cp;
+      // Yaw around Y (aim toward center crosshair)
+      let x2 = x * cy + z * sy, z2 = -x * sy + z * cy;
+      // Roll around Z (slide cant)
+      let x3 = x2 * cr - y * sr, y3 = x2 * sr + y * cr;
+      return [x3 + baseOffX, y3 + baseOffY, z2 + baseOffZ];
+    };
+    const proj = (p) => {
+      const z = Math.max(0.08, p[2]);
+      return [cxScreen + (p[0] / z) * focalVM, cyScreen - (p[1] / z) * focalVM, z];
+    };
+
+    // Painter-sorted 3D face list for crisp solid-3D weapon shading
+    const faces = [];
+    const addFace = (pts, col, shade, strokeCol = null) => {
+      const camPts = pts.map(p => toCam(p[0], p[1], p[2]));
+      const zAvg = camPts.reduce((s, p) => s + p[2], 0) / camPts.length;
+      if (zAvg < 0.08) return;
+      const scrPts = camPts.map(proj);
+      // Backface check in screen space (only cull inward faces on closed boxes)
+      const ax = scrPts[1][0] - scrPts[0][0], ay = scrPts[1][1] - scrPts[0][1];
+      const bx = scrPts[2][0] - scrPts[0][0], by = scrPts[2][1] - scrPts[0][1];
+      if (ax * by - ay * bx <= 0) return;
+      faces.push({ pts: scrPts, z: zAvg, col: shadeHex(col, shade), strokeCol });
+    };
+
+    const vmBox = (x0, y0, z0, x1, y1, z1, col, opts = null) => {
+      const topC = (opts && opts.top) || col;
+      const sideC = (opts && opts.side) || col;
+      const frontC = (opts && opts.front) || col;
+      const st = (opts && opts.stroke) || 'rgba(0,0,0,0.28)';
+      const v000=[x0,y0,z0], v100=[x1,y0,z0], v110=[x1,y1,z0], v010=[x0,y1,z0];
+      const v001=[x0,y0,z1], v101=[x1,y0,z1], v111=[x1,y1,z1], v011=[x0,y1,z1];
+      // Outward CCW winding when viewed from outside in right-handed screen-projected coords
+      addFace([v010, v011, v111, v110], topC, 1.24, st);    // top face (catches sunlight!)
+      addFace([v000, v100, v101, v001], col, 0.50, st);     // bottom face (shadowed)
+      addFace([v000, v010, v011, v001], sideC, 0.96, st);   // left side face (facing center!)
+      addFace([v100, v101, v111, v110], sideC, 0.68, st);   // right side face
+      addFace([v000, v001, v011, v010], col, 0.92, st);     // noop guard (overridden below)
+      addFace([v000, v010, v110, v100], frontC, 0.80, st);  // rear face (facing player's eyes!)
+      addFace([v001, v101, v111, v011], frontC, 0.72, st);  // front muzzle face
+    };
+
+    // Clean outward 6-face helper without duplicate face
+    faces.length = 0;
+    const box3D = (x0, y0, z0, x1, y1, z1, col, topCol = null, stroke = 'rgba(0,0,0,0.26)') => {
+      const p000 = toCam(x0,y0,z0), p100 = toCam(x1,y0,z0), p110 = toCam(x1,y1,z0), p010 = toCam(x0,y1,z0);
+      const p001 = toCam(x0,y0,z1), p101 = toCam(x1,y0,z1), p111 = toCam(x1,y1,z1), p011 = toCam(x0,y1,z1);
+      const pushF = (ps, c, sh) => {
+        const zAvg = (ps[0][2] + ps[1][2] + ps[2][2] + ps[3][2]) * 0.25;
+        if (zAvg < 0.08) return;
+        faces.push({ pts: ps.map(proj), z: zAvg, col: shadeHex(c, sh), strokeCol: stroke });
+      };
+      const tc = topCol || col;
+      // Top, bottom, left, right, back(near player), front(muzzle)
+      pushF([p010, p110, p111, p011], tc, 1.28);
+      pushF([p000, p001, p101, p100], col, 0.46);
+      pushF([p000, p010, p011, p001], col, 1.00);
+      pushF([p100, p101, p111, p110], col, 0.64);
+      pushF([p000, p100, p110, p010], col, 0.80);
+      pushF([p001, p011, p111, p101], col, 0.56);
+    };
+
+    const drawDot = (lx, ly, lz, rad, fill, glow = null) => {
+      const cp3 = toCam(lx, ly, lz);
+      if (cp3[2] < 0.08) return;
+      const sp = proj(cp3);
+      const r = Math.max(1.5, (rad / cp3[2]) * focalVM);
+      faces.push({ isCircle: true, x: sp[0], y: sp[1], r, z: cp3[2] - 0.002, col: fill, glow });
+    };
+
+    const col = w.color || '#334155';
+    const acc = w.accent || '#64748b';
+    const isAK = w.viewmodel === 'ak';
+    const darkMetal = '#111827';
+    const steel = '#334155';
+    const glove = '#1e293b';
+    const gloveTrim = '#475569';
+
+    let muzzleTip = [0, 0.032, 0.86];
+
+    if (w.viewmodel === 'rifle' || w.viewmodel === 'ak') {
+      const hgCol = isAK ? '#7c4a24' : acc;
+      // Buttstock near shoulder
+      box3D(-0.026, -0.052, 0.05, 0.026, 0.042, 0.24, darkMetal, steel);
+      // Lower & upper receiver angled straight downrange!
+      box3D(-0.036, -0.025, 0.22, 0.036, 0.046, 0.49, col, shadeHex(col, 1.15));
+      // Ejection port accent on right side
+      box3D(0.032, 0.005, 0.30, 0.039, 0.030, 0.40, '#94a3b8');
+      // Curved rifle magazine protruding downward
+      box3D(-0.017, -0.145, 0.36, 0.017, -0.022, 0.44, darkMetal);
+      // Picatinny top rail ribs
+      for (let i = 0; i < 6; i++) {
+        const rz = 0.26 + i * 0.034;
+        box3D(-0.018, 0.046, rz, 0.018, 0.054, rz + 0.018, '#0b0f14', '#475569', null);
+      }
+      // Holographic red-dot optic facing player's eye
+      box3D(-0.026, 0.052, 0.27, 0.026, 0.098, 0.34, '#0f172a', '#334155');
+      // Glowing tinted optic window & crisp center red dot
+      box3D(-0.020, 0.059, 0.268, 0.020, 0.091, 0.273, '#0284c7', '#38bdf8', 'rgba(56,189,248,0.5)');
+      drawDot(0, 0.075, 0.265, 0.0045, '#ef4444', '#ef4444');
+      // Vented handguard (wood grain on AK, tactical anodized on M4/SCAR)
+      box3D(-0.030, -0.018, 0.49, 0.030, 0.040, 0.72, hgCol, shadeHex(hgCol, 1.12));
+      // Vent slots along left side
+      for (let i = 0; i < 3; i++) {
+        const vz = 0.525 + i * 0.062;
+        box3D(-0.033, 0.002, vz, -0.027, 0.020, vz + 0.034, '#090d12', null, null);
+      }
+      // Tactical flashlight on right rail
+      box3D(0.030, -0.006, 0.54, 0.052, 0.020, 0.67, '#1e293b', '#475569');
+      drawDot(0.041, 0.007, 0.675, 0.007, '#fef08a', '#fde047');
+      // Angled foregrip under handguard
+      box3D(-0.015, -0.078, 0.55, 0.015, -0.016, 0.63, darkMetal);
+      // Steel barrel + slotted muzzle brake pointing right at the enemy!
+      box3D(-0.011, 0.008, 0.70, 0.011, 0.032, 0.87, steel, '#64748b');
+      box3D(-0.016, 0.004, 0.85, 0.016, 0.036, 0.91, darkMetal, steel);
+      // Gloved firing hand & forward support hand
+      box3D(-0.030, -0.105, 0.23, 0.038, -0.020, 0.34, glove, gloveTrim);
+      box3D(-0.042, -0.082, 0.52, 0.022, -0.006, 0.65, glove, gloveTrim);
+      muzzleTip = [0, 0.020, 0.93];
+    } else if (w.viewmodel === 'smg') {
+      box3D(-0.032, -0.026, 0.22, 0.032, 0.044, 0.48, col, shadeHex(col, 1.15));
+      box3D(-0.015, -0.130, 0.37, 0.015, -0.022, 0.43, darkMetal);
+      for (let i = 0; i < 4; i++) {
+        const rz = 0.27 + i * 0.042;
+        box3D(-0.016, 0.044, rz, 0.016, 0.052, rz + 0.022, '#0b0f14', '#475569', null);
+      }
+      box3D(-0.020, 0.050, 0.29, 0.020, 0.082, 0.36, '#0f172a', '#334155');
+      drawDot(0, 0.066, 0.286, 0.004, '#38bdf8', '#38bdf8');
+      box3D(-0.026, -0.016, 0.48, 0.026, 0.036, 0.64, acc);
+      box3D(-0.014, 0.004, 0.63, 0.014, 0.028, 0.78, darkMetal, steel);
+      box3D(-0.028, -0.098, 0.24, 0.034, -0.018, 0.34, glove, gloveTrim);
+      box3D(-0.034, -0.088, 0.50, 0.020, -0.014, 0.60, glove, gloveTrim);
+      muzzleTip = [0, 0.016, 0.80];
+    } else if (w.viewmodel === 'shotgun') {
+      box3D(-0.036, -0.024, 0.20, 0.036, 0.046, 0.48, col, shadeHex(col, 1.15));
+      // Ribbed hardwood pump fore-end
+      box3D(-0.034, -0.032, 0.50, 0.034, 0.024, 0.68, '#854d27', '#b45309');
+      // Heavy top barrel + lower mag tube
+      box3D(-0.016, 0.012, 0.46, 0.016, 0.042, 0.90, steel, '#64748b');
+      box3D(-0.013, -0.018, 0.46, 0.013, 0.008, 0.82, darkMetal);
+      // Glowing brass bead front sight
+      drawDot(0, 0.046, 0.88, 0.0045, '#fbbf24', '#f59e0b');
+      box3D(-0.030, -0.105, 0.22, 0.036, -0.018, 0.34, glove, gloveTrim);
+      box3D(-0.042, -0.085, 0.52, 0.032, -0.008, 0.65, glove, gloveTrim);
+      muzzleTip = [0, 0.027, 0.92];
+    } else if (w.viewmodel === 'sniper') {
+      box3D(-0.030, -0.024, 0.16, 0.030, 0.042, 0.56, col, shadeHex(col, 1.12));
+      box3D(-0.016, -0.115, 0.38, 0.016, -0.022, 0.46, darkMetal);
+      // Tall telescopic sniper optic housing + rings
+      box3D(-0.018, 0.042, 0.29, 0.018, 0.064, 0.33, darkMetal);
+      box3D(-0.018, 0.042, 0.45, 0.018, 0.064, 0.49, darkMetal);
+      box3D(-0.026, 0.056, 0.23, 0.026, 0.108, 0.56, '#0f172a', '#334155');
+      // Glossy blue ocular glass lens facing player
+      drawDot(0, 0.082, 0.226, 0.020, '#0284c7', '#38bdf8');
+      drawDot(-0.005, 0.087, 0.224, 0.006, 'rgba(255,255,255,0.82)');
+      // Extended precision barrel + heavy muzzle brake
+      box3D(-0.010, 0.010, 0.55, 0.010, 0.032, 1.04, steel, '#64748b');
+      box3D(-0.019, 0.002, 1.01, 0.019, 0.038, 1.09, darkMetal, steel);
+      // Gloved hands
+      box3D(-0.028, -0.102, 0.21, 0.034, -0.018, 0.32, glove, gloveTrim);
+      box3D(-0.036, -0.072, 0.54, 0.022, -0.008, 0.66, glove, gloveTrim);
+      muzzleTip = [0, 0.020, 1.11];
+    } else {
+      // Tactical G18 pistol pointing straight downrange!
+      box3D(-0.020, -0.012, 0.28, 0.020, 0.028, 0.54, acc, shadeHex(acc, 1.2));
+      box3D(-0.018, -0.036, 0.29, 0.018, -0.010, 0.52, col);
+      // Glowing green tritium night sights facing player
+      drawDot(-0.011, 0.032, 0.29, 0.0038, '#34d399', '#34d399');
+      drawDot(0.011, 0.032, 0.29, 0.0038, '#34d399', '#34d399');
+      drawDot(0, 0.032, 0.53, 0.0035, '#34d399', '#34d399');
+      // Gloved hands wrapping around grip
+      box3D(-0.026, -0.102, 0.26, 0.030, -0.018, 0.36, glove, gloveTrim);
+      muzzleTip = [0, 0.012, 0.56];
     }
-    ctx.fillStyle=w.color;
-    if (w.viewmodel==='rifle'||w.viewmodel==='ak') { ctx.fillRect(-62,-210,18,120); ctx.fillStyle=w.accent; ctx.fillRect(-70,-165,34,72); ctx.fillStyle=w.color; ctx.fillRect(-74,-105,52,95); ctx.fillStyle='#11161c'; ctx.fillRect(-64,-148,22,24); ctx.fillStyle='#ef4444'; ctx.beginPath(); ctx.arc(-53,-136,3,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#1d2126'; ctx.fillRect(-45,-45,76,80); }
-    else if (w.viewmodel==='smg') { ctx.fillRect(-52,-168,16,85); ctx.fillStyle=w.accent; ctx.fillRect(-62,-120,36,52); ctx.fillStyle=w.color; ctx.fillRect(-66,-88,46,80); ctx.fillStyle='#1d2126'; ctx.fillRect(-42,-38,68,72); }
-    else if (w.viewmodel==='shotgun') { ctx.fillRect(-58,-225,22,130); ctx.fillStyle='#5c4028'; ctx.fillRect(-66,-168,38,52); ctx.fillStyle=w.color; ctx.fillRect(-68,-98,48,92); ctx.fillStyle='#1d2126'; ctx.fillRect(-44,-40,74,80); }
-    else if (w.viewmodel==='sniper') { ctx.fillRect(-56,-260,14,150); ctx.fillStyle=w.color; ctx.fillRect(-68,-140,44,135); ctx.fillStyle='#111827'; ctx.fillRect(-66,-192,34,48); ctx.fillStyle='#1d2126'; ctx.fillRect(-42,-36,70,76); }
-    else { ctx.fillRect(-52,-138,28,72); ctx.fillStyle=w.accent; ctx.fillRect(-50,-136,24,24); ctx.fillStyle='#1d2126'; ctx.fillRect(-46,-54,62,68); }
+
+    // Painter's sort back-to-front so every 3D face occludes cleanly!
+    faces.sort((a, b) => b.z - a.z);
+
+    ctx.save();
+    for (let i = 0; i < faces.length; i++) {
+      const f = faces[i];
+      if (f.isCircle) {
+        ctx.fillStyle = f.col;
+        if (f.glow) { ctx.shadowColor = f.glow; ctx.shadowBlur = 10; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = f.col;
+        ctx.beginPath();
+        ctx.moveTo(f.pts[0][0], f.pts[0][1]);
+        for (let k = 1; k < f.pts.length; k++) ctx.lineTo(f.pts[k][0], f.pts[k][1]);
+        ctx.closePath();
+        ctx.fill();
+        if (f.strokeCol) {
+          ctx.strokeStyle = f.strokeCol;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Starburst muzzle flash right at the 3D barrel tip pointing toward the enemy!
+    if (player.muzzle > 0) {
+      const mt = proj(toCam(muzzleTip[0], muzzleTip[1], muzzleTip[2]));
+      const mr = (24 + Math.random() * 14) * (Math.min(W, H) / 480);
+      ctx.save();
+      ctx.translate(mt[0], mt[1]);
+      const mg = ctx.createRadialGradient(0, 0, 2, 0, 0, mr * 1.35);
+      mg.addColorStop(0, '#ffffff');
+      mg.addColorStop(0.28, '#fef08a');
+      mg.addColorStop(0.65, 'rgba(249,115,22,0.85)');
+      mg.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, mr * 1.35, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,220,0.92)';
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI * 0.25 + (Math.random() - 0.5) * 0.14);
+        ctx.beginPath(); ctx.moveTo(0, -mr * 1.25); ctx.lineTo(mr * 0.16, 0); ctx.lineTo(0, mr * 1.25); ctx.lineTo(-mr * 0.16, 0); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -4604,23 +5954,29 @@
       perfStats.botFrame++;
       if (state === 'playing' && now - perfStats.lastSample > 1600) {
         perfStats.lastSample = now;
-        if (perfStats.emaMs > 28) {
-          perfStats.tier = 'ECO'; perfStats.dprCap = 1.0;
-          perfStats.targetView = 72; perfStats.targetFogStart = 16; perfStats.targetFogEnd = 82;
-          perfStats.targetLodStart = 8; perfStats.targetLodRange = 24;
-        } else if (perfStats.emaMs > 18.5) {
-          perfStats.tier = 'MED'; perfStats.dprCap = 1.35;
-          perfStats.targetView = 100; perfStats.targetFogStart = 24; perfStats.targetFogEnd = 114;
-          perfStats.targetLodStart = 12; perfStats.targetLodRange = 36;
-        } else if (perfStats.emaMs > 11.5) {
-          perfStats.tier = 'HIGH'; perfStats.dprCap = 2.0;
-          perfStats.targetView = 132; perfStats.targetFogStart = 36; perfStats.targetFogEnd = 148;
-          perfStats.targetLodStart = 16; perfStats.targetLodRange = 46;
+        // Ceiling-aware safety governor: starts at your device's true capability, steps down ONLY if lagging,
+        // and recovers back up to your device's safe ceiling (fixes 60Hz iMac M1 getting capped like a phone!).
+        if (perfStats.emaMs > 29 && perfStats.curTierIdx > 0) {
+          perfStats.curTierIdx = Math.max(0, perfStats.curTierIdx - 1);
+          perfStats.stableGoodSamples = 0;
+        } else if (perfStats.emaMs > 23 && perfStats.curTierIdx > 1) {
+          perfStats.curTierIdx = Math.max(1, perfStats.curTierIdx - 1);
+          perfStats.stableGoodSamples = 0;
+        } else if (perfStats.emaMs <= 17.5 && perfStats.curTierIdx < perfStats.maxTierIdx) {
+          perfStats.stableGoodSamples++;
+          if (perfStats.stableGoodSamples >= 2) {
+            perfStats.curTierIdx = Math.min(perfStats.maxTierIdx, perfStats.curTierIdx + 1);
+            perfStats.stableGoodSamples = 0;
+          }
         } else {
-          perfStats.tier = 'ULTRA'; perfStats.dprCap = 2.0;
-          perfStats.targetView = 165; perfStats.targetFogStart = 48; perfStats.targetFogEnd = 180;
-          perfStats.targetLodStart = 22; perfStats.targetLodRange = 54;
+          perfStats.stableGoodSamples = 0;
         }
+        const t = perfStats.curTierIdx === deviceProfile.tierIdx
+          ? { tier: TIER_LEVELS[deviceProfile.tierIdx].tier, dprCap: deviceProfile.dprCap, view: deviceProfile.view, fogStart: deviceProfile.fogStart, fogEnd: deviceProfile.fogEnd, lodStart: deviceProfile.lodStart, lodRange: deviceProfile.lodRange }
+          : TIER_LEVELS[perfStats.curTierIdx];
+        perfStats.tier = t.tier; perfStats.dprCap = t.dprCap;
+        perfStats.targetView = t.view; perfStats.targetFogStart = t.fogStart; perfStats.targetFogEnd = t.fogEnd;
+        perfStats.targetLodStart = t.lodStart; perfStats.targetLodRange = t.lodRange;
       }
       // Smoothly lerp sightline & fog so nothing ever pops or glitches when quality adapts!
       const lerpK = 0.06;
@@ -5490,20 +6846,34 @@
     if (introOv) introOv.classList.add('hidden');
     syncMenuMusic();
   };
+  const syncIntroSoundBtn = () => {
+    if (!btnIntroSound || !introVid) return;
+    const isMuted = introVid.muted || introVid.volume === 0;
+    btnIntroSound.textContent = isMuted ? 'UNMUTE' : 'MUTE';
+  };
+  const playIntroUnmuted = () => {
+    if (!introVid) return;
+    introVid.muted = false;
+    introVid.volume = 1.0;
+    syncIntroSoundBtn();
+    const p = introVid.play();
+    if (p && p.then) {
+      p.then(() => {
+        if (btnIntroPlay) btnIntroPlay.style.display = 'none';
+        syncIntroSoundBtn();
+      }).catch(() => {
+        if (btnIntroPlay) btnIntroPlay.style.display = 'inline-block';
+        syncIntroSoundBtn();
+      });
+    }
+  };
   const openIntro = () => {
     if (!introVid || !introOv) return;
     introPlaying = true;
     syncMenuMusic();
     introOv.classList.remove('hidden');
     introVid.currentTime = 0;
-    introVid.muted = false;
-    introVid.volume = 1.0;
-    if (btnIntroSound) btnIntroSound.textContent = 'MUTE';
-    const p = introVid.play();
-    if (p && p.then) {
-      p.then(() => { if (btnIntroPlay) btnIntroPlay.style.display = 'none'; })
-       .catch(() => { if (btnIntroPlay) btnIntroPlay.style.display = 'inline-block'; });
-    }
+    playIntroUnmuted();
   };
   const isHttpHost = /^https?:$/i.test(location.protocol);
   const musicCandidates = ['menu_theme.mp3', 'menu_theme.mp4', 'menu_theme.m4a'];
@@ -5542,6 +6912,7 @@
     syncMenuMusic();
   });
   if (introVid) {
+    introVid.addEventListener('volumechange', syncIntroSoundBtn);
     introVid.addEventListener('ended', closeIntro);
     introVid.addEventListener('error', () => {
       closeIntro();
@@ -5557,17 +6928,24 @@
       } catch {}
     });
   }
-  if (btnIntroPlay) btnIntroPlay.addEventListener('click', () => {
-    if (!introVid) return;
-    introVid.muted = false;
-    if (btnIntroSound) btnIntroSound.textContent = 'MUTE';
-    introVid.play().then(() => { btnIntroPlay.style.display = 'none'; }).catch(() => {});
+  if (introOv) introOv.addEventListener('click', (e) => {
+    if (!introPlaying || !introVid || e.target.closest('button')) return;
+    if (introVid.paused || introVid.muted) playIntroUnmuted();
   });
+  if (btnIntroPlay) btnIntroPlay.addEventListener('click', playIntroUnmuted);
   if (btnIntroSound) btnIntroSound.addEventListener('click', () => {
     if (!introVid) return;
-    introVid.muted = !introVid.muted;
-    btnIntroSound.textContent = introVid.muted ? 'UNMUTE' : 'MUTE';
+    const wantUnmute = introVid.muted || introVid.volume === 0 || btnIntroSound.textContent.trim().toUpperCase() === 'UNMUTE';
+    if (wantUnmute) {
+      introVid.muted = false;
+      introVid.volume = 1.0;
+      if (introVid.paused) introVid.play().then(() => { if (btnIntroPlay) btnIntroPlay.style.display = 'none'; }).catch(() => {});
+    } else {
+      introVid.muted = true;
+    }
+    syncIntroSoundBtn();
   });
+  syncIntroSoundBtn();
   if (btnIntroSkip) btnIntroSkip.addEventListener('click', closeIntro);
   if (btnWatchIntro) btnWatchIntro.addEventListener('click', openIntro);
   const unlockMenuAudio = () => { if ((state === 'menu' || state === 'ended') && !introPlaying) syncMenuMusic(); };
