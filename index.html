@@ -612,6 +612,52 @@
 
 <div id="dev-debug-hud"><pre id="dev-debug-text"></pre><button id="btn-death-trace" type="button">KILL TRACE: OFF</button></div>
 
+<div class="overlay hidden" id="proto-overlay" style="z-index:46;">
+  <div class="menu-card" style="max-width:560px;max-height:86vh;overflow-y:auto;">
+    <div class="brand-kicker" style="color:#f59e0b;">UNLOCKED • PASSCODE 6665</div>
+    <h2 class="brand-title" style="font-size:26px;margin-bottom:4px;">PROTOTYPE LAB</h2>
+    <p style="font-size:12px;color:#cbd5e1;margin:0 0 14px;line-height:1.45;">Upcoming Blackzone Ops prototypes live here while they are being built and tested before joining the main game.</p>
+    <div id="proto-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
+    <div style="border:1px dashed rgba(255,255,255,0.18);border-radius:10px;padding:10px 12px;margin-bottom:14px;text-align:center;color:#94a3b8;font-size:11px;letter-spacing:0.06em;">+ FUTURE PROTOTYPES WILL APPEAR HERE</div>
+    <button class="btn-sec" id="proto-close" type="button" style="width:100%;">CLOSE</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="proto-country-overlay" style="z-index:47;">
+  <div class="menu-card" style="max-width:560px;max-height:86vh;overflow-y:auto;">
+    <div class="brand-kicker" style="color:#38bdf8;">PROTOTYPE 01 • STEP 1 OF 2</div>
+    <h2 class="brand-title" style="font-size:24px;margin-bottom:4px;">CHOOSE YOUR COUNTRY</h2>
+    <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Pick your country for Prototype 01. After picking, you'll be asked whether to save it permanently across every visit to this link.</p>
+    <div id="proto-country-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;margin-bottom:14px;"></div>
+    <button class="btn-sec" id="proto-country-cancel" type="button" style="width:100%;">BACK TO PROTOTYPE LAB</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="proto-confirm-overlay" style="z-index:48;">
+  <div class="menu-card" style="max-width:380px;text-align:center;">
+    <div class="brand-kicker" style="color:#f59e0b;">PERMANENT COUNTRY LOCK</div>
+    <h2 class="brand-title" id="proto-confirm-title" style="font-size:22px;margin-bottom:6px;">SAVE COUNTRY?</h2>
+    <p id="proto-confirm-desc" style="font-size:12.5px;color:#cbd5e1;margin:0 0 16px;line-height:1.45;">Save this country permanently? Every time you come back on this link, you will keep it.</p>
+    <div style="display:flex;gap:10px;">
+      <button class="btn-sec" id="proto-confirm-no" type="button" style="flex:1;">DON'T SAVE</button>
+      <button class="btn-main" id="proto-confirm-yes" type="button" style="flex:1;">SAVE PERMANENTLY</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="proto-job-overlay" style="z-index:47;">
+  <div class="menu-card" style="max-width:600px;max-height:86vh;overflow-y:auto;">
+    <div class="brand-kicker" style="color:#22c55e;" id="proto-job-kicker">PROTOTYPE 01 • STEP 2 OF 2</div>
+    <h2 class="brand-title" style="font-size:24px;margin-bottom:4px;">CHOOSE MILITARY JOB</h2>
+    <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Your job decides which neighborhood military base you spawn at and which teammate &amp; support roles work beside you.</p>
+    <div id="proto-job-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:14px;"></div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn-sec" id="proto-job-back" type="button" style="flex:1;">BACK</button>
+      <button class="btn-main" id="proto-job-deploy" type="button" style="flex:1;" disabled>SELECT A JOB</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay hidden" id="dev-pin-overlay" style="z-index:45;">
   <div class="menu-card" style="max-width:300px;text-align:center;">
     <div class="brand-kicker" style="color:#38bdf8;">COMPUTER TEST ACCESS</div>
@@ -1342,7 +1388,153 @@
     }
   }
 
+  // --- PROTOTYPE 01: Giant War-Torn City Neighborhood (64x64, 1–2 Story Homes, NO Skyscrapers!) ---
+  function buildNeighborhoodMap() {
+    const N = 64;
+    const g = Array.from({ length: N }, (_, r) =>
+      Array.from({ length: N }, (_, c) => (r === 0 || c === 0 || r === N - 1 || c === N - 1 ? 1 : 0))
+    );
+    const h = Array.from({ length: N }, (_, r) =>
+      Array.from({ length: N }, (_, c) => (r === 0 || c === 0 || r === N - 1 || c === N - 1 ? 4.2 : 0))
+    );
+    const roofs = Array.from({ length: N }, () => Array(N).fill(false));
+    const roofH = Array.from({ length: N }, () => Array(N).fill(0));
+    const houseDoors = [];
+    const winStyleGrid = Array.from({ length: N }, () => Array(N).fill(null));
+    const WIN_STYLES = ['white-grid', 'plain', 'sandstone-slat'];
+    let hCount = 0;
+    const setCell = (r, c, v, elev = 1.7) => {
+      if (r <= 0 || c <= 0 || r >= N - 1 || c >= N - 1) return;
+      g[r][c] = v; h[r][c] = v === 0 ? 0 : elev;
+    };
+    const rect = (r, c, rh, rw, v, elev) => {
+      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) setCell(i, j, v, elev);
+    };
+    const buildHouse = (r, c, rh, rw, wallType, wallH, doors = [], damagedCorner = false) => {
+      const hStyle = WIN_STYLES[(hCount++) % WIN_STYLES.length];
+      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) if (i >= 0 && j >= 0 && i < N && j < N) winStyleGrid[i][j] = hStyle;
+      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) if (i > 0 && j > 0 && i < N - 1 && j < N - 1) {
+        if (damagedCorner && i >= r + rh - 2 && j >= c + rw - 2) continue;
+        roofs[i][j] = true; roofH[i][j] = wallH;
+      }
+      rect(r + 1, c + 1, rh - 2, rw - 2, 0, 0);
+      for (let j = c; j < c + rw; j++) {
+        setCell(r, j, (j > c + 1 && j < c + rw - 2 && (j - c) % 3 === 0) ? 5 : wallType, wallH);
+        setCell(r + rh - 1, j, (j > c + 1 && j < c + rw - 2 && (j - c) % 3 === 0) ? 5 : wallType, wallH);
+      }
+      for (let i = r; i < r + rh; i++) {
+        setCell(i, c, (i > r + 1 && i < r + rh - 2 && (i - r) % 3 === 0) ? 5 : wallType, wallH);
+        setCell(i, c + rw - 1, (i > r + 1 && i < r + rh - 2 && (i - r) % 3 === 0) ? 5 : wallType, wallH);
+      }
+      if (damagedCorner) {
+        setCell(r + rh - 1, c + rw - 1, 0, 0);
+        setCell(r + rh - 2, c + rw - 1, 4, 0.55);
+        setCell(r + rh - 1, c + rw - 2, 4, 0.45);
+      }
+      for (const [dr, dc] of doors) setCell(dr, dc, 0, 0);
+      if (doors.length > 0) {
+        const used = new Set();
+        for (let di = 0; di < doors.length; di++) {
+          if (used.has(di)) continue;
+          const [dr, dc] = doors[di];
+          const isHoriz = (dr === r || dr === r + rh - 1);
+          const group = [[dr, dc]]; used.add(di);
+          for (let dj = di + 1; dj < doors.length; dj++) {
+            if (used.has(dj)) continue;
+            const [er, ec] = doors[dj];
+            const eHoriz = (er === r || er === r + rh - 1);
+            if (isHoriz && eHoriz && er === dr && group.some(([gr, gc]) => Math.abs(gc - ec) === 1)) { group.push([er, ec]); used.add(dj); }
+            else if (!isHoriz && !eHoriz && ec === dc && group.some(([gr, gc]) => Math.abs(gr - er) === 1)) { group.push([er, ec]); used.add(dj); }
+          }
+          const minR = Math.min(...group.map(p => p[0])), maxR = Math.max(...group.map(p => p[0]));
+          const minC = Math.min(...group.map(p => p[1])), maxC = Math.max(...group.map(p => p[1]));
+          const span = isHoriz ? (maxC - minC + 1) : (maxR - minR + 1);
+          if (span <= 3) {
+            const side = isHoriz ? (dr === r ? 'n' : 's') : (dc === c ? 'w' : 'e');
+            houseDoors.push({ minR, maxR, minC, maxC, isHoriz, side, wallH, open: false, openAmt: 0, targetAmt: 0, span });
+          }
+        }
+      }
+    };
+    const addRubble = (r, c) => { setCell(r, c, 4, 0.42); setCell(r, c + 1, 4, 0.28); setCell(r + 1, c, 4, 0.35); };
+    const addSandbags = (r, c, len, horiz) => { for (let i = 0; i < len; i++) setCell(horiz ? r : r + i, horiz ? c + i : c, 6, 0.85); };
+    const addFence = (r, c, len, horiz) => { for (let i = 0; i < len; i++) setCell(horiz ? r : r + i, horiz ? c + i : c, 4, 0.92); };
+
+    // === 1–2 STORY RESIDENTIAL NEIGHBORHOOD HOMES (NO SKYSCRAPERS!) ===
+    buildHouse(14, 6, 7, 8, 1, 1.75, [[20, 9], [20, 10]], true);
+    buildHouse(14, 17, 7, 8, 2, 1.72, [[20, 20], [20, 21]], false);
+    addFence(12, 6, 7, true); addFence(12, 17, 7, true);
+    buildHouse(14, 38, 8, 9, 2, 1.85, [[21, 42], [21, 43]], false); // Corner grocery store
+    buildHouse(14, 50, 7, 8, 1, 1.72, [[20, 53], [20, 54]], true);  // Bombed duplex
+    buildHouse(42, 6, 7, 8, 1, 1.72, [[42, 9], [42, 10]], false);
+    buildHouse(42, 17, 7, 8, 2, 2.35, [[42, 20], [42, 21]], true);  // 2-story brick house
+    addFence(50, 6, 6, true);
+    buildHouse(42, 38, 7, 10, 3, 1.82, [[42, 42], [42, 43]], true); // Small strip plaza
+    buildHouse(42, 51, 7, 7, 1, 1.70, [[42, 54], [42, 55]], false);
+
+    // === OUTSKIRT MILITARY ZONES (ROLE-BASED TEAMWORK SPAWNS!) ===
+    buildHouse(3, 24, 6, 14, 3, 2.4, [[8, 30], [8, 31], [8, 32]], false); // Airfield Hangar
+    rect(10, 12, 1, 38, 7, 0.08); // Asphalt runway strip
+    buildHouse(28, 3, 8, 7, 3, 1.9, [[31, 9], [32, 9]], false);   // Motor Pool garage
+    buildHouse(28, 54, 7, 7, 1, 1.75, [[31, 54], [32, 54]], false); // Field Hospital tent
+    rect(54, 24, 6, 16, 7, 1.25); rect(55, 25, 4, 14, 7, 2.25);    // Scout Overlook Ridge
+    addSandbags(54, 27, 4, true); addSandbags(54, 33, 4, true);
+    addSandbags(29, 27, 4, true); addSandbags(35, 33, 4, true);    // Forward Command Post
+    addSandbags(28, 35, 3, false); addSandbags(33, 28, 3, false);
+
+    // === BOMB CRATERS, RUBBLE, BARRICADES & WRECKED CARS ===
+    addRubble(24, 14); addRubble(37, 21); addRubble(25, 45); addRubble(38, 48);
+    addRubble(21, 13); addRubble(21, 57); addRubble(48, 24); addRubble(48, 46);
+    addSandbags(25, 28, 3, true); addSandbags(39, 34, 3, true);
+    rect(26, 20, 1, 2, 6, 0.85); rect(37, 41, 1, 2, 6, 0.85); rect(24, 49, 2, 1, 6, 0.85);
+    const craters = [
+      { x: 31.5, y: 24.5, r: 2.3 }, { x: 22.5, y: 31.5, r: 1.9 },
+      { x: 42.5, y: 32.5, r: 2.2 }, { x: 32.5, y: 38.5, r: 1.8 },
+      { x: 14.5, y: 22.5, r: 1.6 }, { x: 50.5, y: 22.5, r: 1.7 }
+    ];
+    const presetHoles = [
+      { x: 9.5, y: 21.12, z: 0.95, nx: 0, ny: 1, nz: 0, size: 0.064 },
+      { x: 10.1, y: 21.12, z: 0.82, nx: 0, ny: 1, nz: 0, size: 0.054 },
+      { x: 10.4, y: 21.12, z: 1.12, nx: 0, ny: 1, nz: 0, size: 0.072 },
+      { x: 40.5, y: 22.12, z: 0.88, nx: 0, ny: 1, nz: 0, size: 0.064 },
+      { x: 41.2, y: 22.12, z: 1.05, nx: 0, ny: 1, nz: 0, size: 0.054 },
+      { x: 19.5, y: 41.88, z: 0.92, nx: 0, ny: -1, nz: 0, size: 0.076 },
+      { x: 20.1, y: 41.88, z: 0.78, nx: 0, ny: -1, nz: 0, size: 0.054 },
+      { x: 44.5, y: 41.88, z: 0.96, nx: 0, ny: -1, nz: 0, size: 0.064 },
+      { x: 52.5, y: 21.12, z: 0.86, nx: 0, ny: 1, nz: 0, size: 0.082 }
+    ];
+    const vehicleSpawns = [
+      { id: 'suv_1', kind: 'suv',   name: 'TACTICAL SUV',    x: 13.5, y: 31.5, angle: 0,          seats: 4, col: '#4b5563' },
+      { id: 'bug_1', kind: 'buggy', name: 'SCOUT BUGGY',     x: 32.5, y: 51.0, angle: -Math.PI/2, seats: 2, col: '#78716c' },
+      { id: 'trk_1', kind: 'truck', name: 'TROOP TRANSPORT', x: 13.5, y: 36.0, angle: 0,          seats: 4, col: '#4d5b44' },
+      { id: 'suv_2', kind: 'suv',   name: 'AIRFIELD SUV',    x: 24.5, y: 12.2, angle: 0,          seats: 4, col: '#3b4a5a' }
+    ];
+    const jobSpawns = {
+      af_leader: { zone: 'AIRFIELD HANGAR',      x: 30.5, y: 10.5, allies: ['AIR FORCE PILOT', 'GROUND CREW'] },
+      af_pilot:  { zone: 'AIRFIELD RUNWAY',      x: 33.0, y: 11.2, allies: ['AIR FORCE LEADER', 'GROUND CREW'] },
+      scout:     { zone: 'SCOUT OVERLOOK RIDGE', x: 31.5, y: 56.5, allies: ['SNIPER SPOTTER', 'RECON'] },
+      infantry:  { zone: 'FORWARD COMMAND POST', x: 31.5, y: 32.5, allies: ['TACTICAL SUPPORT', 'MEDIC'] },
+      armor:     { zone: 'MOTOR POOL LOT',       x: 11.8, y: 32.0, allies: ['ENGINEER / MECHANIC'] },
+      engineer:  { zone: 'MOTOR POOL GARAGE',    x: 11.8, y: 34.5, allies: ['ARMOR / DRIVER'] },
+      medic:     { zone: 'FIELD HOSPITAL TENT',  x: 52.0, y: 31.5, allies: ['INFANTRY', 'SUPPORT'] },
+      support:   { zone: 'FORWARD COMMAND POST', x: 33.5, y: 33.5, allies: ['GROUND INFANTRY', 'MEDIC'] }
+    };
+    return {
+      name: 'BOMBED NEIGHBORHOOD', desc: 'Prototype 01 • War-torn 1–2 story homes, craters, ash & drivable multi-seat cars',
+      skyTop: '#3e3a36', skyBot: '#8b7d6b', ceilTop: '#564d44', ceilBot: '#3a342e',
+      fogColor: [118, 108, 96], palette: 'dust', isNeighborhood: true,
+      grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
+      craters, presetHoles, vehicleSpawns, jobSpawns,
+      blueBase: { x: 12.5, y: 32.5 }, redBase: { x: 51.5, y: 31.5 },
+      spawnsBlue: [[30.5,10.5],[11.8,32.0],[31.5,32.5],[31.5,56.5],[52.0,31.5]],
+      spawnsRed:  [[44.0,26.0],[46.0,38.0],[21.0,25.0],[21.0,39.0],[36.0,24.0]],
+      spawns: [[30.5,10.5],[11.8,32.0],[31.5,32.5],[31.5,56.5],[52.0,31.5],[44.0,26.0],[46.0,38.0],[21.0,25.0],[21.0,39.0],[36.0,24.0]],
+      flags: [{ id: 'A', x: 31.5, y: 31.5, owner: 'neutral', prog: 0 }, { id: 'B', x: 42.5, y: 24.5, owner: 'neutral', prog: 0 }, { id: 'C', x: 20.5, y: 39.5, owner: 'neutral', prog: 0 }],
+      bots: 8
+    };
+  }
   const MAPS = {
+    neighborhood: buildNeighborhoodMap(),
     dust: buildMap('dust'),
     yard: buildMap('yard'),
     killhouse: buildMap('killhouse'),
@@ -2504,7 +2696,7 @@
   function sanitizeMapSpawns(m) {
     m.spawnsBlue = m.spawnsBlue.map(([x, y]) => findSafeOpenTile(m, x, y));
     m.spawnsRed  = m.spawnsRed.map(([x, y]) => findSafeOpenTile(m, x, y));
-    m.spawns     = m.spawns.map(([x, y]) => findSafeOpenTile(m, x, y));
+    m.spawns     = (m.spawns || m.spawnsBlue.concat(m.spawnsRed)).map(([x, y]) => findSafeOpenTile(m, x, y));
     m.flags      = m.flags.map(f => { const [sx, sy] = findSafeOpenTile(m, f.x, f.y); return { ...f, x: sx, y: sy }; });
   }
   function expandMapTo60(m) {
@@ -2652,15 +2844,17 @@
     });
   }
 
-  Object.values(MAPS).forEach(m => { expandMapTo60(m); sanitizeMapSpawns(m); m.mesh = buildWorldMesh(m); });
+  Object.values(MAPS).forEach(m => { if (!m.isNeighborhood) expandMapTo60(m); sanitizeMapSpawns(m); m.mesh = buildWorldMesh(m); });
 
   // --- High-FPS Pure WebGL 1.0 Realistic Shader Engine (PBR-lite Lighting, Procedural Textures, LOD & Adaptive Quality) ---
   // --- Hardware-Aware 12-Device Profile Engine & Safe Live Quality Governor ---
   const TIER_LEVELS = [
-    { tier: 'ECO',   dprCap: 1.0,  view: 102, fogStart: 22, fogEnd: 112, lodStart: 8,  lodRange: 22 },
-    { tier: 'MED',   dprCap: 1.35, view: 144, fogStart: 32, fogEnd: 158, lodStart: 11, lodRange: 30 },
-    { tier: 'HIGH',  dprCap: 1.75, view: 204, fogStart: 48, fogEnd: 222, lodStart: 16, lodRange: 44 },
-    { tier: 'ULTRA', dprCap: 2.0,  view: 278, fogStart: 68, fogEnd: 298, lodStart: 26, lodRange: 58 },
+    { tier: 'ECO',      dprCap: 1.0,  view: 102, fogStart: 22,  fogEnd: 112, lodStart: 8,  lodRange: 22, ashCap: 18 },
+    { tier: 'MED',      dprCap: 1.35, view: 144, fogStart: 32,  fogEnd: 158, lodStart: 11, lodRange: 30, ashCap: 38 },
+    { tier: 'HIGH',     dprCap: 1.75, view: 204, fogStart: 48,  fogEnd: 222, lodStart: 16, lodRange: 44, ashCap: 68 },
+    { tier: 'ULTRA',    dprCap: 2.0,  view: 278, fogStart: 68,  fogEnd: 298, lodStart: 26, lodRange: 58, ashCap: 105 },
+    { tier: 'CINEMA',   dprCap: 2.0,  view: 345, fogStart: 92,  fogEnd: 375, lodStart: 36, lodRange: 72, ashCap: 145 },
+    { tier: 'REALISM+', dprCap: 2.0,  view: 410, fogStart: 112, fogEnd: 440, lodStart: 44, lodRange: 88, ashCap: 190 },
   ];
   function detectDeviceProfile() {
     const ua = (navigator.userAgent || '');
@@ -3239,7 +3433,7 @@
       gl.uniform1f(loc.uFogEnd, perfStats.fogEnd);
       gl.uniform1f(loc.uLodStart, perfStats.lodStart);
       gl.uniform1f(loc.uLodRange, perfStats.lodRange);
-      gl.uniform1f(loc.uQuality, perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
+      gl.uniform1f(loc.uQuality, perfStats.tier === 'REALISM+' ? 3.2 : perfStats.tier === 'CINEMA' ? 2.6 : perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
       gl.uniform1f(loc.uClipActive, 0.0);
 
       // Ordered zero-flicker draw passes: ground -> shadows -> solid 3D walls/trim -> windows
@@ -3786,7 +3980,65 @@
       gl.disable(gl.BLEND);
     };
 
-    return { ok: true, renderWorld, renderActors, renderWindows, renderDoors, renderWindowMagnifiers, renderBulletHoles, hexToRGB };
+    const vehDynBuf = gl.createBuffer();
+    const renderVehicles = (vehs) => {
+      if (lost || !vehs || vehs.length === 0) return;
+      const vv = [];
+      const pushVBox = (cx, cy, ang, lx0, ly0, lz0, lx1, ly1, lz1, col, em = 0.0, kind = 5) => {
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const rgb = Array.isArray(col) ? col : hexToRGB(col);
+        const xf = (x, y, z) => [cx + x * ca - y * sa, cy + x * sa + y * ca, z];
+        const nf = (nx, ny, nz) => [nx * ca - ny * sa, nx * sa + ny * ca, nz];
+        const v000=xf(lx0,ly0,lz0), v100=xf(lx1,ly0,lz0), v110=xf(lx1,ly1,lz0), v010=xf(lx0,ly1,lz0);
+        const v001=xf(lx0,ly0,lz1), v101=xf(lx1,ly0,lz1), v111=xf(lx1,ly1,lz1), v011=xf(lx0,ly1,lz1);
+        const q = (a,b,c,d,n,sh=1.0) => {
+          const r=Math.min(1,rgb[0]*sh), g=Math.min(1,rgb[1]*sh), bl=Math.min(1,rgb[2]*sh);
+          vv.push(a[0],a[1],a[2],r,g,bl,n[0],n[1],n[2],em,kind, b[0],b[1],b[2],r,g,bl,n[0],n[1],n[2],em,kind, c[0],c[1],c[2],r,g,bl,n[0],n[1],n[2],em,kind,
+                  a[0],a[1],a[2],r,g,bl,n[0],n[1],n[2],em,kind, c[0],c[1],c[2],r,g,bl,n[0],n[1],n[2],em,kind, d[0],d[1],d[2],r,g,bl,n[0],n[1],n[2],em,kind);
+        };
+        q(v001,v101,v111,v011,nf(0,0,1),1.06); q(v000,v010,v110,v100,nf(0,0,-1),0.72);
+        q(v100,v110,v111,v101,nf(1,0,0),1.00); q(v010,v000,v001,v011,nf(-1,0,0),0.90);
+        q(v000,v100,v101,v001,nf(0,-1,0),0.94); q(v110,v010,v011,v111,nf(0,1,0),0.88);
+      };
+      for (const v of vehs) {
+        const len = v.kind === 'truck' ? 2.55 : (v.kind === 'buggy' ? 1.75 : 2.15);
+        const hw = v.kind === 'truck' ? 0.92 : 0.80;
+        const hL = len * 0.5;
+        pushVBox(v.x, v.y, v.angle, -hL, -hw, 0.24, hL, hw, 0.72, v.col);
+        pushVBox(v.x, v.y, v.angle, -hL * 0.72, -hw + 0.06, 1.24, hL * 0.35, hw - 0.06, 1.38, v.col);
+        pushVBox(v.x, v.y, v.angle, hL * 0.30, -hw + 0.08, 0.72, hL * 0.38, hw - 0.08, 1.26, '#1e293b');
+        pushVBox(v.x, v.y, v.angle, hL - 0.04, -hw + 0.14, 0.44, hL + 0.05, -hw + 0.34, 0.58, '#fef08a', 0.95);
+        pushVBox(v.x, v.y, v.angle, hL - 0.04, hw - 0.34, 0.44, hL + 0.05, hw - 0.14, 0.58, '#fef08a', 0.95);
+        pushVBox(v.x, v.y, v.angle, -hL - 0.05, -hw + 0.14, 0.44, -hL + 0.04, -hw + 0.34, 0.58, '#ef4444', 0.88);
+        pushVBox(v.x, v.y, v.angle, -hL - 0.05, hw - 0.34, 0.44, -hL + 0.04, hw - 0.14, 0.58, '#ef4444', 0.88);
+        for (const wx of [-hL + 0.42, hL - 0.42]) {
+          for (const wy of [-hw - 0.08, hw - 0.06]) {
+            pushVBox(v.x, v.y, v.angle, wx - 0.24, wy, 0.0, wx + 0.24, wy + 0.16, 0.46, '#111827');
+          }
+        }
+        const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+        for (const dr of v.doors) {
+          const hx = v.x + dr.hx * ca - dr.hy * sa;
+          const hy = v.y + dr.hx * sa + dr.hy * ca;
+          const dAng = v.angle + dr.side * dr.openAmt * 1.38;
+          pushVBox(hx, hy, dAng, -0.68, -0.045, 0.26, 0.0, 0.045, 1.18, v.col);
+          pushVBox(hx, hy, dAng, -0.58, dr.side * 0.045, 0.72, -0.44, dr.side * 0.075, 0.78, '#cbd5e1');
+        }
+      }
+      if (vv.length === 0) return;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vehDynBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vv), gl.DYNAMIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.uniform1f(loc.uClipActive, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, vv.length / 11);
+    };
+
+    return { ok: true, renderWorld, renderActors, renderWindows, renderDoors, renderWindowMagnifiers, renderBulletHoles, renderVehicles, hexToRGB };
   })();
 
   // --- Procedural Textures (Walls + Real TOP-OF-OBJECT Surfaces!) ---
@@ -3913,7 +4165,7 @@
   };
 
   let bots = []; // Unified array: team === 'blue' (allies), 'red' (enemies), or 'solo' (FFA!)
-  let pickups = [], projectiles = [], particles = [], worldSparks = [], bulletHoles = [], dmgIndicators = [], dmgPopups = [], tracers = [];
+  let pickups = [], projectiles = [], particles = [], worldSparks = [], bulletHoles = [], vehicles = [], ashParticles = [], dmgIndicators = [], dmgPopups = [], tracers = [];
   let ambientMotes = Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), spd: 0.02 + Math.random() * 0.05, sz: 1 + Math.random() * 1.8 }));
   let multiKillCount = 0, multiKillTimer = 0, medalTimer = 0, slowMoTimer = 0, pendingWinReason = '', footstepTimer = 0;
 
@@ -4648,7 +4900,40 @@
       if (map.mesh.windows) for (const win of map.mesh.windows) win.broken = false;
       if (map.mesh.doors) for (const dr of map.mesh.doors) { dr.open = false; dr.openAmt = 0; dr.targetAmt = 0; dr.holes = []; }
     }
-    bots = []; pickups = []; projectiles = []; particles = []; worldSparks = []; bulletHoles = []; dmgIndicators = []; dmgPopups = []; tracers = [];
+    bots = []; pickups = []; projectiles = []; particles = []; worldSparks = []; bulletHoles = []; vehicles = []; ashParticles = []; dmgIndicators = []; dmgPopups = []; tracers = [];
+    player.inVehicle = null; player.vehSeat = -1;
+    if (map && map.presetHoles) {
+      for (const ph of map.presetHoles) bulletHoles.push({ x: ph.x, y: ph.y, z: ph.z, nx: ph.nx, ny: ph.ny, nz: ph.nz, size: ph.size || 0.06 });
+    }
+    if (map && map.vehicleSpawns) {
+      for (const vs of map.vehicleSpawns) {
+        const len = vs.kind === 'truck' ? 2.55 : (vs.kind === 'buggy' ? 1.75 : 2.15);
+        const hw = vs.kind === 'truck' ? 0.92 : 0.80;
+        const hL = len * 0.5;
+        const doors = [
+          { id: vs.id + '_fl', seatIdx: 0, label: 'DRIVER DOOR (FL)', side: -1, hx: hL * 0.24, hy: -hw - 0.02, open: false, openAmt: 0, targetAmt: 0 },
+          { id: vs.id + '_fr', seatIdx: 1, label: 'FRONT PASS (FR)',  side:  1, hx: hL * 0.24, hy:  hw + 0.02, open: false, openAmt: 0, targetAmt: 0 }
+        ];
+        if (vs.seats >= 4) {
+          doors.push({ id: vs.id + '_rl', seatIdx: 2, label: 'REAR LEFT (RL)',  side: -1, hx: -hL * 0.14, hy: -hw - 0.02, open: false, openAmt: 0, targetAmt: 0 });
+          doors.push({ id: vs.id + '_rr', seatIdx: 3, label: 'REAR RIGHT (RR)', side:  1, hx: -hL * 0.14, hy:  hw + 0.02, open: false, openAmt: 0, targetAmt: 0 });
+        }
+        vehicles.push({
+          id: vs.id, kind: vs.kind, name: vs.name, x: vs.x, y: vs.y, angle: vs.angle || 0,
+          speed: 0, seats: vs.seats, occupants: Array(vs.seats).fill(null), col: vs.col, doors
+        });
+      }
+    }
+    if (map && map.isNeighborhood) {
+      const ashCap = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? (TIER_LEVELS[perfStats.curTierIdx].ashCap || 60) : 60;
+      for (let i = 0; i < ashCap; i++) {
+        ashParticles.push({
+          x: Math.random(), y: Math.random(), r: 1.0 + Math.random() * 2.2,
+          vx: -0.012 + Math.random() * 0.024, vy: 0.022 + Math.random() * 0.038,
+          ember: Math.random() < 0.16, a: 0.32 + Math.random() * 0.45
+        });
+      }
+    }
     multiKillCount = 0; multiKillTimer = 0; medalTimer = 0; slowMoTimer = 0; pendingWinReason = ''; attackerHits.clear(); deathTrace = null;
     $('medal-pop').classList.remove('show');
 
@@ -4663,7 +4948,9 @@
     const spawnArr = (config.mode === 'ffa' || config.mode === 'laststand') ? map.spawns : (player.team === 'red' ? map.spawnsRed : map.spawnsBlue);
     const spIdx = isOnlineMatch ? Math.min(spawnArr.length - 1, Math.max(0, onlineAssign.mySlot || 0)) : 0;
     const sp = spawnArr[spIdx];
-    player.x = sp[0]; player.y = sp[1]; player.z = heightAt(sp[0], sp[1]);
+    const _jobSp = (map && map.isNeighborhood && map.jobSpawns && typeof protoState !== 'undefined' && protoState.selectedJob && map.jobSpawns[protoState.selectedJob]) ? map.jobSpawns[protoState.selectedJob] : null;
+    if (_jobSp) { player.x = _jobSp.x; player.y = _jobSp.y; } else { player.x = sp[0]; player.y = sp[1]; }
+    player.z = heightAt(player.x, player.y);
     player.vz = 0; player.vx = 0; player.vy = 0; player.grounded = true;
     player.crouching = false; player.crouchAmt = 0; player.sliding = false; player.mantling = false; player.climbingLadder = false; player.ladderData = null; nearbyLadder = null;
     const _mc = map.grid.length / 2; player.angle = (roofAt(sp[0], sp[1]) > 0) ? -Math.PI / 2 : Math.atan2(_mc - sp[1], _mc - sp[0]); player.pitch = 0;
@@ -5545,6 +5832,10 @@
     AudioFX.hurt(); rumble(Math.min(1, 0.45 + amount/30), 0.35, 160);
     if (fromX !== null && fromY !== null) dmgIndicators.push({ angle: Math.atan2(fromY - player.y, fromX - player.x) - player.angle, life: 0.75, maxLife: 0.75 });
     if (player.hp <= 0) {
+      if (player.inVehicle) {
+        if (player.vehSeat >= 0 && player.inVehicle.occupants) player.inVehicle.occupants[player.vehSeat] = null;
+        player.inVehicle = null; player.vehSeat = -1;
+      }
       if (devTest.deathTrace) {
         const myW = WEAPONS[player.weaponIdx] || WEAPONS[0];
         deathTrace = {
@@ -5606,7 +5897,7 @@
     if (onlineState.enabled && onlineState.peers.size > 0) {
       const nowMs = performance.now();
       for (const [pid, pr] of onlineState.peers) {
-        if (pr.lastSeen && nowMs - pr.lastSeen > 12000) onlineState.peers.delete(pid);
+        if (pr.lastSeen && nowMs - pr.lastSeen > 12000) { onlineState.peers.delete(pid); if (typeof protoPeerCaps !== 'undefined') protoPeerCaps.delete(pid); }
       }
     }
     const isOnlineMulti = onlineState.enabled && onlineState.peers.size > 0;
@@ -5792,13 +6083,54 @@
       }
     }
     window._nearbyDoor = nearbyDoor;
+    let _nvd = null, _nvdDist = 2.15;
+    if (vehicles && vehicles.length > 0) {
+      for (const v of vehicles) {
+        const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+        for (const dr of v.doors) {
+          dr.openAmt += (dr.targetAmt - dr.openAmt) * Math.min(1, dt * 8.5);
+          const hx = v.x + dr.hx * ca - dr.hy * sa;
+          const hy = v.y + dr.hx * sa + dr.hy * ca;
+          const d = Math.hypot(player.x - hx, player.y - hy);
+          if (d < _nvdDist) { _nvdDist = d; _nvd = { veh: v, door: dr, hx, hy }; }
+        }
+      }
+    }
+    window._nearbyVehDoor = _nvd;
+    if (player.inVehicle) {
+      const v = player.inVehicle;
+      if (player.vehSeat === 0) {
+        const throttle = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+        const steer = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+        if (throttle !== 0) v.speed = Math.max(-5.2, Math.min(11.5, v.speed + throttle * 11.0 * dt));
+        else v.speed *= Math.max(0, 1 - 3.6 * dt);
+        if (Math.abs(v.speed) > 0.25) v.angle += steer * (v.speed >= 0 ? 1 : -1) * 1.95 * dt;
+        const nx = v.x + Math.cos(v.angle) * v.speed * dt;
+        const ny = v.y + Math.sin(v.angle) * v.speed * dt;
+        const _maxB = (map && map.grid) ? map.grid.length - 1.4 : 62.6;
+        const _vBlocked = (nx < 1.4 || ny < 1.4 || nx > _maxB || ny > _maxB || heightAt(nx, ny) > 0.35 || hitsSolidProp(nx, ny, 0.25, 0.72));
+        if (!_vBlocked) { v.x = nx; v.y = ny; } else { v.speed *= -0.2; }
+      }
+      const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+      const seatX = player.vehSeat < 2 ? 0.12 : -0.58;
+      const seatY = (player.vehSeat % 2 === 0 ? -0.34 : 0.34);
+      player.x = v.x + seatX * ca - seatY * sa;
+      player.y = v.y + seatX * sa + seatY * ca;
+      player.z = heightAt(v.x, v.y) + 0.18;
+    }
     nearbyLadder = (player.climbingLadder || player.mantling) ? null : findNearbyLadder();
     canMantleTarget = (player.climbingLadder || player.mantling) ? null : findMantleTarget();
     contextPrompt.classList.toggle('show', Boolean(nearbyLadder || nearbyDoor || canMantleTarget));
     if (nearbyLadder) contextPrompt.textContent = nearbyLadder.dir === 'down'
       ? `[□ / E] CLIMB DOWN LADDER`
       : `[□ / E] CLIMB TOWER LADDER (${nearbyLadder.topZ.toFixed(1)}m)`;
-    else if (nearbyDoor) contextPrompt.textContent = nearbyDoor.open
+    else if (player.inVehicle) contextPrompt.textContent = player.vehSeat === 0
+      ? `[F] EXIT ${player.inVehicle.name} • [W/S/A/D] DRIVE`
+      : `[F] EXIT ${player.inVehicle.name} (PASSENGER)`;
+    else if (window._nearbyVehDoor) {
+      const _vd = window._nearbyVehDoor;
+      contextPrompt.textContent = `[E] ${_vd.door.open ? 'CLOSE' : 'OPEN'} ${_vd.door.label} • [F] ENTER ${_vd.veh.name}`;
+    } else if (nearbyDoor) contextPrompt.textContent = nearbyDoor.open
       ? `[□ / E] CLOSE DOOR`
       : `[□ / E] OPEN DOOR`;
     else if (canMantleTarget) contextPrompt.textContent = `DOUBLE-TAP [✕ / SPACE] CLIMB ONTO (${canMantleTarget.z.toFixed(1)}m)`;
@@ -6370,7 +6702,7 @@
         sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: player.hp > 0 && state !== 'ended', paused: state === 'paused' });
         const now = performance.now();
         let droppedAny = false;
-        for (const [id, peer] of onlineState.peers) if (now - peer.lastSeen > 6000) { onlineState.peers.delete(id); droppedAny = true; }
+        for (const [id, peer] of onlineState.peers) if (now - peer.lastSeen > 6000) { onlineState.peers.delete(id); if (typeof protoPeerCaps !== 'undefined') protoPeerCaps.delete(id); droppedAny = true; }
         if (droppedAny && state === 'playing' && (config.mode === 'laststand' || config.mode === 'elim')) checkWinConditions();
         updateOnlineRoster();
         scoreSyncTimer += dt;
@@ -6436,6 +6768,7 @@
       if (BZGL.renderWindowMagnifiers) BZGL.renderWindowMagnifiers(map, [player.x, player.y, eyeZ], [fx, fy, fz], [rx, ry, 0], [ux, uy, uz], focal, W, H, shakeX, shakeY, bobY);
       BZGL.renderActors(glActors, player.team || 'blue');
       if (BZGL.renderDoors) BZGL.renderDoors(map);
+      if (BZGL.renderVehicles && vehicles.length > 0) BZGL.renderVehicles(vehicles);
       if (BZGL.renderBulletHoles) {
         let allHoles = bulletHoles;
         if (map && map.mesh && map.mesh.doors) {
@@ -6467,6 +6800,26 @@
       if (BZGL.renderWindows) BZGL.renderWindows(map);
       // Transparent overlay canvas so the GPU-accelerated WebGL 3D world & 3D operators shine straight through!
       ctx.clearRect(0, 0, W, H);
+      if (map && map.isNeighborhood) {
+        const _wantAsh = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? (TIER_LEVELS[perfStats.curTierIdx].ashCap || 60) : 60;
+        while (ashParticles.length > _wantAsh) ashParticles.pop();
+        while (ashParticles.length < _wantAsh) {
+          ashParticles.push({
+            x: Math.random(), y: Math.random(), r: 1.0 + Math.random() * 2.2,
+            vx: -0.012 + Math.random() * 0.024, vy: 0.022 + Math.random() * 0.038,
+            ember: Math.random() < 0.16, a: 0.32 + Math.random() * 0.45
+          });
+        }
+        if (ashParticles.length > 0) {
+        for (const p of ashParticles) {
+          p.x += p.vx * 0.016; p.y += p.vy * 0.016;
+          if (p.y > 1.04) { p.y = -0.04; p.x = Math.random(); }
+          if (p.x < -0.04) p.x = 1.04; else if (p.x > 1.04) p.x = -0.04;
+          ctx.fillStyle = p.ember ? `rgba(251,146,60,${(p.a * 0.95).toFixed(2)})` : `rgba(214,211,209,${(p.a * 0.55).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        }
+      }
     } else {
       // Fallback sky gradient for non-WebGL browsers
       const horizonY = H * 0.5 + pitch * H * 0.52 + bobY + shakeY;
@@ -7850,10 +8203,11 @@
         } else if (perfStats.emaMs > 23 && perfStats.curTierIdx > 1) {
           perfStats.curTierIdx = Math.max(1, perfStats.curTierIdx - 1);
           perfStats.stableGoodSamples = 0;
-        } else if (perfStats.emaMs <= 17.5 && perfStats.curTierIdx < perfStats.maxTierIdx) {
+        } else if (perfStats.emaMs <= 17.2 && perfStats.curTierIdx < TIER_LEVELS.length - 1) {
           perfStats.stableGoodSamples++;
-          if (perfStats.stableGoodSamples >= 2) {
-            perfStats.curTierIdx = Math.min(perfStats.maxTierIdx, perfStats.curTierIdx + 1);
+          const need = perfStats.curTierIdx >= perfStats.maxTierIdx ? 4 : 2;
+          if (perfStats.stableGoodSamples >= need) {
+            perfStats.curTierIdx = Math.min(TIER_LEVELS.length - 1, perfStats.curTierIdx + 1);
             perfStats.stableGoodSamples = 0;
           }
         } else {
@@ -7900,12 +8254,44 @@
     if (e.code==='KeyR') startReload(); if (e.code==='KeyQ') player.ads=!player.ads;
     if (e.code==='KeyG') throwGrenade(); if (e.code==='KeyE') {
       if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder);
-      else if (window._nearbyDoor) {
+      else if (window._nearbyVehDoor && !player.inVehicle) {
+        const dr = window._nearbyVehDoor.door; dr.open = !dr.open; dr.targetAmt = dr.open ? 1 : 0; AudioFX.doorToggle(dr.open);
+      } else if (window._nearbyDoor) {
         const d = window._nearbyDoor; d.open = !d.open; d.targetAmt = d.open ? 1 : 0; AudioFX.doorToggle(d.open);
       } else throwStun();
     } if (e.code==='KeyV') meleeAttack();
     if (e.code==='KeyH' && nearbyAlly) toggleAllyFollow(nearbyAlly);
-    if (e.code==='KeyF') activateKillstreak(); if (e.code==='Escape'||e.code==='KeyP') pauseGame();
+    if (e.code==='KeyF') {
+      if (player.inVehicle) {
+        const v = player.inVehicle;
+        const dr = v.doors.find(d => d.seatIdx === player.vehSeat) || v.doors[0];
+        if (dr) { dr.open = true; dr.targetAmt = 1; }
+        const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+        v.occupants[player.vehSeat] = null;
+        const _side = dr ? dr.side : -1, _hx = dr ? dr.hx : 0;
+        const _maxE = (map && map.grid) ? map.grid.length - 1.2 : 62.8;
+        const _cand = [
+          [v.x + _hx * ca - (_side * 1.45) * sa, v.y + _hx * sa + (_side * 1.45) * ca],
+          [v.x + _hx * ca - (-_side * 1.45) * sa, v.y + _hx * sa + (-_side * 1.45) * ca],
+          [v.x - 1.95 * ca, v.y - 1.95 * sa],
+          [v.x + 1.95 * ca, v.y + 1.95 * sa]
+        ];
+        const _pick = _cand.find(([cx, cy]) => cx > 1.2 && cy > 1.2 && cx < _maxE && cy < _maxE && heightAt(cx, cy) <= 0.35 && !hitsSolidProp(cx, cy, 0.25, 0.35)) || _cand[0];
+        player.x = _pick[0]; player.y = _pick[1];
+        player.z = heightAt(player.x, player.y);
+        player.inVehicle = null; player.vehSeat = -1;
+        AudioFX.doorToggle(true);
+      } else if (window._nearbyVehDoor) {
+        const { veh: v, door: dr } = window._nearbyVehDoor;
+        if (!v.occupants[dr.seatIdx]) {
+          dr.open = true; dr.targetAmt = 1;
+          setTimeout(() => { if (player.inVehicle === v) { dr.open = false; dr.targetAmt = 0; } }, 750);
+          v.occupants[dr.seatIdx] = 'player';
+          player.inVehicle = v; player.vehSeat = dr.seatIdx;
+          AudioFX.doorToggle(true);
+        }
+      } else activateKillstreak();
+    } if (e.code==='Escape'||e.code==='KeyP') pauseGame();
     if (e.code==='BracketLeft'||e.code==='KeyZ') { e.preventDefault(); cycleWeapon(-1); }
     if (e.code==='BracketRight'||e.code==='KeyX'||e.code==='Tab') { e.preventDefault(); cycleWeapon(1); }
     if (e.code.startsWith('Digit')) { const d=Number(e.code.replace('Digit','')); const i=(d===0?9:d-1); if(i>=0&&i<WEAPONS.length) switchWeapon(i); }
@@ -7927,7 +8313,7 @@
   });
   function isUiTargetAt(e) {
     if (e.target && e.target !== canvas) return true;
-    const hitEl = e.target && e.target.closest && e.target.closest('button, a, input, select, label, #menu-overlay, #pause-overlay, #end-overlay, #dev-modal, #dev-debug-hud, #btn-death-trace, #phone-controls, #squad-prompt, .hud-btn, .weap-slot, .pill');
+    const hitEl = e.target && e.target.closest && e.target.closest('button, a, input, select, label, #menu-overlay, #pause-overlay, #end-overlay, #dev-modal, #proto-overlay, #proto-country-overlay, #proto-confirm-overlay, #proto-job-overlay, #dev-debug-hud, #btn-death-trace, #phone-controls, #squad-prompt, .hud-btn, .weap-slot, .pill');
     if (hitEl) return true;
     if (document.elementsFromPoint && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
       const stack = document.elementsFromPoint(e.clientX, e.clientY);
@@ -8041,17 +8427,230 @@
   function closeAllDevOverlays() {
     $('dev-pin-overlay').classList.add('hidden');
     $('dev-panel-overlay').classList.add('hidden');
+    for (const id of ['proto-overlay','proto-country-overlay','proto-confirm-overlay','proto-job-overlay']) { if ($(id)) $(id).classList.add('hidden'); }
   }
+  // --- Prototype Lab Registry & Permanent Country Storage Hooks (Passcode: 6665) ---
+  const COUNTRY_STORAGE_KEY = 'bz_country_v1';
+  const PROTOTYPE_COUNTRY_HOOKS = {
+    getSaved() { try { return localStorage.getItem(COUNTRY_STORAGE_KEY) || null; } catch (_) { return null; } },
+    savePermanent(code) { try { localStorage.setItem(COUNTRY_STORAGE_KEY, String(code || '')); return true; } catch (_) { return false; } },
+    isLocked() { return !!this.getSaved(); }
+  };
+  const PROTO_COUNTRIES = [
+    { id: 'usa', name: 'United States', flag: '🇺🇸' },
+    { id: 'uk',  name: 'United Kingdom', flag: '🇬🇧' },
+    { id: 'can', name: 'Canada', flag: '🇨🇦' },
+    { id: 'deu', name: 'Germany', flag: '🇩🇪' },
+    { id: 'fra', name: 'France', flag: '🇫🇷' },
+    { id: 'jpn', name: 'Japan', flag: '🇯🇵' },
+    { id: 'kor', name: 'South Korea', flag: '🇰🇷' },
+    { id: 'aus', name: 'Australia', flag: '🇦🇺' },
+    { id: 'bra', name: 'Brazil', flag: '🇧🇷' },
+    { id: 'mex', name: 'Mexico', flag: '🇲🇽' },
+    { id: 'pol', name: 'Poland', flag: '🇵🇱' },
+    { id: 'ukr', name: 'Ukraine', flag: '🇺🇦' },
+    { id: 'ita', name: 'Italy', flag: '🇮🇹' },
+    { id: 'esp', name: 'Spain', flag: '🇪🇸' },
+    { id: 'swe', name: 'Sweden', flag: '🇸🇪' },
+    { id: 'ind', name: 'India', flag: '🇮🇳' }
+  ];
+  const PROTO_JOBS = [
+    { id: 'af_leader', name: 'AIR FORCE LEADER', zone: 'AIRFIELD HANGAR', desc: 'Coordinate pilots & ground crew launch.' },
+    { id: 'af_pilot',  name: 'AIR FORCE PILOT',  zone: 'AIRFIELD RUNWAY', desc: 'Fly air support with Air Force Leader.' },
+    { id: 'scout',     name: 'SCOUT',            zone: 'OVERLOOK RIDGE',  desc: 'Recon streets & mark enemies early.' },
+    { id: 'infantry',  name: 'GROUND INFANTRY',  zone: 'COMMAND POST',    desc: 'Lead house-to-house street fighting.' },
+    { id: 'armor',     name: 'ARMOR / DRIVER',   zone: 'MOTOR POOL LOT',  desc: 'Operate SUVs, buggies & troop trucks.' },
+    { id: 'engineer',  name: 'ENGINEER',         zone: 'MOTOR POOL BAY',  desc: 'Repair vehicles & reinforce checkpoints.' },
+    { id: 'medic',     name: 'FIELD MEDIC',      zone: 'FIELD HOSPITAL',  desc: 'Stabilize squadmates under fire.' },
+    { id: 'support',   name: 'TACTICAL SUPPORT', zone: 'COMMAND POST',    desc: 'Supply ammo, cover fire & call-ins.' }
+  ];
+  const protoPeerCaps = new Map();
+  const protoState = { pendingCountry: null, selectedJob: 'infantry' };
+  function getLocalCap() {
+    const isPhone = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '') || (window.innerWidth <= 900 && ('ontouchstart' in window));
+    const cores = navigator.hardwareConcurrency || 4;
+    const mem = navigator.deviceMemory || (isPhone ? 4 : 8);
+    let score = Math.round(Math.min(100, cores * 9 + mem * 5 + (isPhone ? 0 : 28)));
+    if (/iPhone OS 1[0-5]/i.test(navigator.userAgent || '')) score = Math.min(score, 42);
+    return { isComputer: !isPhone, isPhone, score, label: isPhone ? (score >= 60 ? 'FLAGSHIP PHONE' : 'MOBILE PHONE') : 'COMPUTER' };
+  }
+  function getProtoGateStatus() {
+    const local = getLocalCap();
+    let computers = local.isComputer ? 1 : 0;
+    let phones = local.isPhone ? 1 : 0;
+    let total = 1;
+    let sumScore = local.score;
+    for (const c of protoPeerCaps.values()) {
+      total++;
+      sumScore += c.score || 40;
+      if (c.isComputer) computers++; else phones++;
+    }
+    const ready = (computers >= 1 && total >= 2);
+    const localShare = sumScore > 0 ? Math.round((local.score / sumScore) * 100) : 100;
+    const modeLabel = computers >= 2 ? 'COMPUTER + COMPUTER (OPTIMAL)' : (ready ? 'COMPUTER + PHONE (CO-OP)' : 'WAITING FOR COMPUTER + PARTNER');
+    return { ready, computers, phones, total, local, localShare, modeLabel };
+  }
+  function openProtoCountryFlow() {
+    const saved = PROTOTYPE_COUNTRY_HOOKS.getSaved();
+    if (saved) { openProtoJobScreen(); return; }
+    const grid = $('proto-country-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      for (const c of PROTO_COUNTRIES) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn-sec';
+        b.style.cssText = 'padding:8px 6px;font-size:11.5px;display:flex;align-items:center;gap:6px;justify-content:center;';
+        b.textContent = `${c.flag} ${c.name}`;
+        b.addEventListener('click', () => {
+          protoState.pendingCountry = c;
+          if ($('proto-confirm-title')) $('proto-confirm-title').textContent = `SAVE ${c.flag} ${c.name.toUpperCase()}?`;
+          if ($('proto-country-overlay')) $('proto-country-overlay').classList.add('hidden');
+          if ($('proto-confirm-overlay')) $('proto-confirm-overlay').classList.remove('hidden');
+        });
+        grid.appendChild(b);
+      }
+    }
+    if ($('proto-country-overlay')) $('proto-country-overlay').classList.remove('hidden');
+  }
+  function openProtoJobScreen() {
+    const saved = PROTOTYPE_COUNTRY_HOOKS.getSaved() || 'UNSET';
+    if ($('proto-job-kicker')) $('proto-job-kicker').textContent = `PROTOTYPE 01 • ${saved.toUpperCase()} • STEP 2 OF 2`;
+    const grid = $('proto-job-grid');
+    const deployBtn = $('proto-job-deploy');
+    if (grid) {
+      grid.innerHTML = '';
+      for (const j of PROTO_JOBS) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn-sec';
+        b.style.cssText = 'padding:9px;text-align:left;display:flex;flex-direction:column;gap:3px;border-color:' + (protoState.selectedJob === j.id ? '#22c55e' : 'rgba(148,163,184,0.35)') + ';';
+        b.innerHTML = `<span style="font-size:12px;font-weight:800;color:#f8fafc;">${j.name}</span><span style="font-family:var(--mono);font-size:9.5px;color:#38bdf8;">${j.zone}</span><span style="font-size:10.5px;color:#cbd5e1;line-height:1.3;">${j.desc}</span>`;
+        b.addEventListener('click', () => {
+          protoState.selectedJob = j.id;
+          if (deployBtn) { deployBtn.disabled = false; deployBtn.textContent = `DEPLOY AS ${j.name}`; }
+          openProtoJobScreen();
+        });
+        grid.appendChild(b);
+      }
+    }
+    if (deployBtn && protoState.selectedJob) {
+      const sel = PROTO_JOBS.find(x => x.id === protoState.selectedJob);
+      deployBtn.disabled = false;
+      deployBtn.textContent = sel ? `DEPLOY AS ${sel.name}` : 'DEPLOY';
+    }
+    if ($('proto-job-overlay')) $('proto-job-overlay').classList.remove('hidden');
+  }
+  if ($('proto-country-cancel')) $('proto-country-cancel').addEventListener('click', () => {
+    $('proto-country-overlay').classList.add('hidden');
+    if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
+  });
+  if ($('proto-confirm-no')) $('proto-confirm-no').addEventListener('click', () => {
+    protoState.pendingCountry = null;
+    $('proto-confirm-overlay').classList.add('hidden');
+    openProtoCountryFlow();
+  });
+  if ($('proto-confirm-yes')) $('proto-confirm-yes').addEventListener('click', () => {
+    if (protoState.pendingCountry) PROTOTYPE_COUNTRY_HOOKS.savePermanent(protoState.pendingCountry.name);
+    $('proto-confirm-overlay').classList.add('hidden');
+    openProtoJobScreen();
+  });
+  if ($('proto-job-back')) $('proto-job-back').addEventListener('click', () => {
+    $('proto-job-overlay').classList.add('hidden');
+    if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
+  });
+  if ($('proto-job-deploy')) $('proto-job-deploy').addEventListener('click', () => {
+    closeAllDevOverlays();
+    config.mapKey = 'neighborhood';
+    startMatch();
+  });
+  const PROTOTYPES = [
+    {
+      id: 'main_game_mode',
+      num: 'PROTOTYPE 01',
+      title: 'MAIN GAME MODE',
+      status: 'CO-OP PROTOTYPE',
+      statusColor: '#22c55e',
+      summary: 'Giant war-torn city neighborhood (1–2 story homes, no skyscrapers) hit by bombs, bullets, ash & dust.',
+      features: [
+        'Lived-in bombed neighborhood: 1–2 story houses, garages, fenced backyards, alleys, driveways, corner shops, strip plaza, small park, sidewalks, crosswalks & bus stops',
+        'Heavy battle damage: bomb craters in asphalt & yards, collapsed corners, blown-out roofs, brick rubble piles, scorch marks, pre-shot bullet clusters, shattered/boarded windows, downed streetlights & leaning fences',
+        'Atmosphere: drifting ash flakes, hazy dust plumes, glowing embers & burnt-out wrecks beside sandbag roadblocks & military checkpoints',
+        'Outskirt military zones: edge-of-town Airfield & Hangar, Motor Pool, Field Hospital tent, Scout ridge & Forward Command Post',
+        'Drivable multi-seat cars with individual opening & shutting doors (players & bots ride together)',
+        'Permanent Country selection (Save locks it across every visit; Don\'t Save returns to pick again) + Military Jobs (Air Force Leader, Pilot, Scout, Infantry, Armor, Engineer, Medic & Support)'
+      ],
+      launch: openProtoCountryFlow
+    }
+  ];
+  function renderPrototypeList() {
+    const list = $('proto-list');
+    if (!list) return;
+    const savedCountry = PROTOTYPE_COUNTRY_HOOKS.getSaved();
+    list.innerHTML = '';
+    for (const p of PROTOTYPES) {
+      const card = document.createElement('div');
+      card.style.cssText = 'background:rgba(15,23,42,0.88);border:1px solid rgba(245,158,11,0.38);border-radius:10px;padding:12px 14px;text-align:left;';
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;';
+      hdr.innerHTML = `<span style="font-family:var(--mono);font-size:10px;color:#94a3b8;letter-spacing:0.12em;">${p.num}</span><span style="font-family:var(--mono);font-size:10px;color:${p.statusColor};border:1px solid ${p.statusColor};padding:2px 7px;border-radius:999px;">${p.status}</span>`;
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:17px;font-weight:800;color:#f8fafc;margin-bottom:4px;letter-spacing:0.04em;';
+      title.textContent = p.title;
+      const sum = document.createElement('div');
+      sum.style.cssText = 'font-size:12px;color:#cbd5e1;margin-bottom:8px;line-height:1.4;';
+      sum.textContent = p.summary;
+      const ul = document.createElement('ul');
+      ul.style.cssText = 'margin:0;padding-left:18px;font-size:11.5px;color:#cbd5e1;line-height:1.5;';
+      for (const f of p.features) {
+        const li = document.createElement('li');
+        li.textContent = f;
+        ul.appendChild(li);
+      }
+      card.appendChild(hdr); card.appendChild(title); card.appendChild(sum); card.appendChild(ul);
+      if (p.id === 'main_game_mode') {
+        const foot = document.createElement('div');
+        foot.style.cssText = 'margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10px;color:#94a3b8;';
+        const gate = getProtoGateStatus();
+        const tierName = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? TIER_LEVELS[perfStats.curTierIdx].tier : 'MED';
+        foot.style.cssText = 'margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:10px;color:#cbd5e1;';
+        foot.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;"><span>${savedCountry ? 'COUNTRY: ' + savedCountry.toUpperCase() : 'COUNTRY: NOT SAVED'}</span><span style="color:#38bdf8;">GRAPHICS: ${tierName}</span></div><div style="display:flex;justify-content:space-between;gap:8px;"><span>${gate.modeLabel}</span><span>YOUR SHARE: ${gate.localShare}%</span></div>`;
+        card.appendChild(foot);
+      }
+      if (typeof p.launch === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-main';
+        btn.style.cssText = 'width:100%;margin-top:10px;padding:8px 12px;font-size:12px;';
+        const _g = (p.id === 'main_game_mode') ? getProtoGateStatus() : { ready: true };
+        btn.textContent = _g.ready ? 'LAUNCH PROTOTYPE' : 'NEEDS ONLINE COMPUTER + PARTNER';
+        if (!_g.ready) {
+          btn.disabled = true;
+          btn.style.opacity = '0.55';
+          btn.style.cursor = 'not-allowed';
+        }
+        btn.addEventListener('click', () => { closeAllDevOverlays(); p.launch(); });
+        card.appendChild(btn);
+      }
+      list.appendChild(card);
+    }
+  }
+  if ($('proto-close')) $('proto-close').addEventListener('click', closeAllDevOverlays);
+  let devPinTimer = null;
   function pressDevKey(k) {
     const disp = $('dev-pin-display');
     if (!disp) return;
     disp.classList.remove('err');
+    if (devPinTimer) { clearTimeout(devPinTimer); devPinTimer = null; }
     if (k === 'C') devPinBuf = '';
     else if (k === 'E') {
       if (devPinBuf === '7779') {
         $('dev-pin-overlay').classList.add('hidden');
         syncDevCheckboxes();
         $('dev-panel-overlay').classList.remove('hidden');
+        AudioFX.ping();
+      } else if (devPinBuf === '6665') {
+        $('dev-pin-overlay').classList.add('hidden');
+        renderPrototypeList();
+        $('proto-overlay').classList.remove('hidden');
         AudioFX.ping();
       } else {
         disp.classList.add('err');
@@ -8062,8 +8661,9 @@
       return;
     } else if (/^\d$/.test(k) && devPinBuf.length < 4) {
       devPinBuf += k;
-      if (devPinBuf === '7779') {
-        setTimeout(() => pressDevKey('E'), 90);
+      if (devPinBuf === '7779' || devPinBuf === '6665') {
+        const expected = devPinBuf;
+        devPinTimer = setTimeout(() => { if (devPinBuf === expected) pressDevKey('E'); }, 90);
       }
     }
     disp.textContent = '•'.repeat(devPinBuf.length) + '-'.repeat(4 - devPinBuf.length);
@@ -8107,10 +8707,11 @@
   });
   window.addEventListener('dblclick', e => {
     if (isTouchPhone) return;
-    if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('#dev-pin-overlay') || e.target.closest('#dev-panel-overlay'))) return;
+    if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('#dev-pin-overlay') || e.target.closest('#dev-panel-overlay') || e.target.closest('#proto-overlay'))) return;
     if (e.clientX < window.innerWidth * 0.5) openDevPin();
   });
   window.addEventListener('keydown', e => {
+    if ($('proto-overlay') && !$('proto-overlay').classList.contains('hidden') && e.key === 'Escape') { closeAllDevOverlays(); return; }
     if ($('dev-pin-overlay') && !$('dev-pin-overlay').classList.contains('hidden')) {
       if (/^[0-9]$/.test(e.key)) pressDevKey(e.key);
       else if (e.key === 'Backspace') pressDevKey('C');
@@ -8461,6 +9062,7 @@
     if (!msg || msg.sender === onlineState.myId || msg.room !== onlineState.room) return;
     if (msg.type === 'leave') {
       onlineState.peers.delete(msg.sender);
+      if (typeof protoPeerCaps !== 'undefined') protoPeerCaps.delete(msg.sender);
       onlineState.mmPool.delete(msg.sender);
       updateOnlineRoster();
       if (state === 'playing' && (config.mode === 'laststand' || config.mode === 'elim')) checkWinConditions();
@@ -8468,6 +9070,7 @@
       return;
     }
     if (msg.type === 'mm_join') {
+      if (typeof getLocalCap === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
       if (onlineState.mmPool.size < MAX_ONLINE_PLAYERS || onlineState.mmPool.has(msg.sender)) {
         const prevVote = onlineState.mmPool.get(msg.sender) || {};
         onlineState.mmPool.set(msg.sender, { id: msg.sender, name: msg.name || prevVote.name || 'PLAYER', device: msg.device || prevVote.device || 'PC', mapKey: msg.mapKey || prevVote.mapKey || null, mode: msg.mode || prevVote.mode || null, diff: msg.diff || prevVote.diff || null, lastSeen: performance.now() });
@@ -8553,6 +9156,11 @@
         if (state === 'playing') showToast(`${pr.name || 'PLAYER'} ${pr.paused ? 'PAUSED (STANDING STILL)' : 'RESUMED!'}`, 1.4);
       }
       if (state === 'paused') updatePauseStatus();
+      return;
+    }
+    if (msg.type === 'proto_cap') {
+      if (msg.id && msg.id !== onlineState.myId && msg.cap) protoPeerCaps.set(msg.id, msg.cap);
+      if ($('proto-overlay') && !$('proto-overlay').classList.contains('hidden')) renderPrototypeList();
       return;
     }
     if (msg.type === 'hole') {
@@ -8657,6 +9265,7 @@
           onlineState.wsConnected = true;
           $('online-status').textContent = `ONLINE • CONNECTED (${onlineState.room}) • Phones & computers ready!`;
           sendNet({ type: 'mm_join', name: onlineState.myName, device: onlineState.device, mode: config.mode, mapKey: config.mapKey, diff: config.diff });
+          if (typeof getLocalCap === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
           sendNet({ type: 'state', team: player.team || 'blue', x: player.x, y: player.y, z: player.z, angle: player.angle, hp: player.hp, maxHp: player.maxHp, device: onlineState.device, name: onlineState.myName, alive: player.hp > 0 && state !== 'ended', paused: state === 'paused' });
         };
         ws.onmessage = (e) => { try { handleNetMsg(JSON.parse(e.data)); } catch {} };
