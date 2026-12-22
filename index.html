@@ -660,7 +660,7 @@
 
 <div class="overlay hidden" id="dev-pin-overlay" style="z-index:45;">
   <div class="menu-card" style="max-width:300px;text-align:center;">
-    <div class="brand-kicker" style="color:#38bdf8;">COMPUTER TEST ACCESS</div>
+    <div class="brand-kicker" style="color:#38bdf8;">ACCESS PASSCODE</div>
     <h2 class="brand-title" style="font-size:24px;margin-bottom:4px;">PASSCODE</h2>
     <div class="dev-pin-display" id="dev-pin-display">----</div>
     <div class="dev-keypad" id="dev-keypad">
@@ -8416,7 +8416,6 @@
     if ($('dt-debug')) $('dt-debug').checked = !!devTest.showDebug;
   }
   function openDevPin() {
-    if (isTouchPhone) return;
     devPinBuf = '';
     const disp = $('dev-pin-display');
     if (disp) { disp.textContent = '----'; disp.classList.remove('err'); }
@@ -8465,27 +8464,29 @@
     { id: 'support',   name: 'TACTICAL SUPPORT', zone: 'COMMAND POST',    desc: 'Supply ammo, cover fire & call-ins.' }
   ];
   const protoPeerCaps = new Map();
-  const protoState = { pendingCountry: null, selectedJob: 'infantry' };
+  const protoState = { unlocked: false, pendingCountry: null, selectedJob: 'infantry' };
   function getLocalCap() {
     const isPhone = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '') || (window.innerWidth <= 900 && ('ontouchstart' in window));
     const cores = navigator.hardwareConcurrency || 4;
     const mem = navigator.deviceMemory || (isPhone ? 4 : 8);
     let score = Math.round(Math.min(100, cores * 9 + mem * 5 + (isPhone ? 0 : 28)));
     if (/iPhone OS 1[0-5]/i.test(navigator.userAgent || '')) score = Math.min(score, 42);
-    return { isComputer: !isPhone, isPhone, score, label: isPhone ? (score >= 60 ? 'FLAGSHIP PHONE' : 'MOBILE PHONE') : 'COMPUTER' };
+    return { isComputer: !isPhone, isPhone, score, protoUnlocked: !!(typeof protoState !== 'undefined' && protoState.unlocked), label: isPhone ? (score >= 60 ? 'FLAGSHIP PHONE' : 'MOBILE PHONE') : 'COMPUTER' };
   }
   function getProtoGateStatus() {
     const local = getLocalCap();
     let computers = local.isComputer ? 1 : 0;
     let phones = local.isPhone ? 1 : 0;
-    let total = 1;
-    let sumScore = local.score;
+    let total = local.protoUnlocked ? 1 : 0;
+    let sumScore = local.protoUnlocked ? local.score : 0;
+    if (!local.protoUnlocked) { computers = 0; phones = 0; }
     for (const c of protoPeerCaps.values()) {
+      if (!c || !c.protoUnlocked) continue;
       total++;
       sumScore += c.score || 40;
       if (c.isComputer) computers++; else phones++;
     }
-    const ready = (computers >= 1 && total >= 2);
+    const ready = (local.protoUnlocked && computers >= 1 && total >= 2);
     const localShare = sumScore > 0 ? Math.round((local.score / sumScore) * 100) : 100;
     const modeLabel = computers >= 2 ? 'COMPUTER + COMPUTER (OPTIMAL)' : (ready ? 'COMPUTER + PHONE (CO-OP)' : 'WAITING FOR COMPUTER + PARTNER');
     return { ready, computers, phones, total, local, localShare, modeLabel };
@@ -8558,8 +8559,10 @@
     if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
   });
   if ($('proto-job-deploy')) $('proto-job-deploy').addEventListener('click', () => {
+    if (!protoState.unlocked || !getProtoGateStatus().ready) return;
     closeAllDevOverlays();
     config.mapKey = 'neighborhood';
+    if (typeof sendNet === 'function') sendNet({ type: 'proto_start', mapKey: 'neighborhood', id: onlineState.myId });
     startMatch();
   });
   const PROTOTYPES = [
@@ -8612,7 +8615,7 @@
         const gate = getProtoGateStatus();
         const tierName = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? TIER_LEVELS[perfStats.curTierIdx].tier : 'MED';
         foot.style.cssText = 'margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:10px;color:#cbd5e1;';
-        foot.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;"><span>${savedCountry ? 'COUNTRY: ' + savedCountry.toUpperCase() : 'COUNTRY: NOT SAVED'}</span><span style="color:#38bdf8;">GRAPHICS: ${tierName}</span></div><div style="display:flex;justify-content:space-between;gap:8px;"><span>${gate.modeLabel}</span><span>YOUR SHARE: ${gate.localShare}%</span></div>`;
+        foot.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;"><span>${savedCountry ? 'COUNTRY: ' + savedCountry.toUpperCase() : 'COUNTRY: NOT SAVED'}</span><span style="color:#38bdf8;">GRAPHICS: ${tierName}</span></div><div style="display:flex;justify-content:space-between;gap:8px;"><span>${gate.modeLabel} (${gate.total} VERIFIED)</span><span>YOUR SHARE: ${gate.localShare}%</span></div>`;
         card.appendChild(foot);
       }
       if (typeof p.launch === 'function') {
@@ -8643,11 +8646,20 @@
     if (k === 'C') devPinBuf = '';
     else if (k === 'E') {
       if (devPinBuf === '7779') {
+        if (isTouchPhone) {
+          disp.classList.add('err');
+          disp.textContent = 'PC ONLY';
+          devPinBuf = '';
+          setTimeout(() => { if (devPinBuf === '') { disp.classList.remove('err'); disp.textContent = '----'; } }, 900);
+          return;
+        }
         $('dev-pin-overlay').classList.add('hidden');
         syncDevCheckboxes();
         $('dev-panel-overlay').classList.remove('hidden');
         AudioFX.ping();
       } else if (devPinBuf === '6665') {
+        protoState.unlocked = true;
+        if (typeof sendNet === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
         $('dev-pin-overlay').classList.add('hidden');
         renderPrototypeList();
         $('proto-overlay').classList.remove('hidden');
@@ -8706,10 +8718,20 @@
     else showToast('START A MATCH FIRST TO TEST WIN', 1.4);
   });
   window.addEventListener('dblclick', e => {
-    if (isTouchPhone) return;
     if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('#dev-pin-overlay') || e.target.closest('#dev-panel-overlay') || e.target.closest('#proto-overlay'))) return;
     if (e.clientX < window.innerWidth * 0.5) openDevPin();
   });
+  let _lastLeftTap = 0;
+  window.addEventListener('touchend', e => {
+    if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('#dev-pin-overlay') || e.target.closest('#dev-panel-overlay') || e.target.closest('#proto-overlay') || e.target.closest('#proto-country-overlay') || e.target.closest('#proto-confirm-overlay') || e.target.closest('#proto-job-overlay'))) return;
+    if (!e.changedTouches || e.changedTouches.length !== 1) return;
+    const t = e.changedTouches[0];
+    if (t.clientX < window.innerWidth * 0.5) {
+      const now = performance.now();
+      if (now - _lastLeftTap < 360) { _lastLeftTap = 0; openDevPin(); }
+      else _lastLeftTap = now;
+    }
+  }, { passive: true });
   window.addEventListener('keydown', e => {
     if ($('proto-overlay') && !$('proto-overlay').classList.contains('hidden') && e.key === 'Escape') { closeAllDevOverlays(); return; }
     if ($('dev-pin-overlay') && !$('dev-pin-overlay').classList.contains('hidden')) {
@@ -9159,8 +9181,22 @@
       return;
     }
     if (msg.type === 'proto_cap') {
-      if (msg.id && msg.id !== onlineState.myId && msg.cap) protoPeerCaps.set(msg.id, msg.cap);
+      if (msg.id && msg.id !== onlineState.myId && msg.cap) {
+        const _prevCap = protoPeerCaps.get(msg.id);
+        protoPeerCaps.set(msg.id, msg.cap);
+        if (msg.cap.protoUnlocked && protoState.unlocked && (!_prevCap || !_prevCap.protoUnlocked) && typeof sendNet === 'function') {
+          sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
+        }
+      }
       if ($('proto-overlay') && !$('proto-overlay').classList.contains('hidden')) renderPrototypeList();
+      return;
+    }
+    if (msg.type === 'proto_start') {
+      if (protoState.unlocked && getProtoGateStatus().ready) {
+        closeAllDevOverlays();
+        config.mapKey = 'neighborhood';
+        startMatch();
+      }
       return;
     }
     if (msg.type === 'hole') {
