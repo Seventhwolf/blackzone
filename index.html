@@ -1390,146 +1390,290 @@
 
   // --- PROTOTYPE 01: Giant War-Torn City Neighborhood (64x64, 1–2 Story Homes, NO Skyscrapers!) ---
   function buildNeighborhoodMap() {
-    const N = 64;
+    const N = 202; // 10x ground area of 64x64 (40,804 tiles vs 4,096) — smooth on PC & Phone!
+    const BOUND_H = 42.0; // 10x taller boundary wall (4.2m -> 42.0m), rendered invisible & red-highlighted
     const g = Array.from({ length: N }, (_, r) =>
       Array.from({ length: N }, (_, c) => (r === 0 || c === 0 || r === N - 1 || c === N - 1 ? 1 : 0))
     );
     const h = Array.from({ length: N }, (_, r) =>
-      Array.from({ length: N }, (_, c) => (r === 0 || c === 0 || r === N - 1 || c === N - 1 ? 4.2 : 0))
+      Array.from({ length: N }, (_, c) => (r === 0 || c === 0 || r === N - 1 || c === N - 1 ? BOUND_H : 0))
     );
     const roofs = Array.from({ length: N }, () => Array(N).fill(false));
     const roofH = Array.from({ length: N }, () => Array(N).fill(0));
     const houseDoors = [];
     const winStyleGrid = Array.from({ length: N }, () => Array(N).fill(null));
-    const WIN_STYLES = ['white-grid', 'plain', 'sandstone-slat'];
-    let hCount = 0;
-    const setCell = (r, c, v, elev = 1.7) => {
-      if (r <= 0 || c <= 0 || r >= N - 1 || c >= N - 1) return;
-      g[r][c] = v; h[r][c] = v === 0 ? 0 : elev;
-    };
-    const rect = (r, c, rh, rw, v, elev) => {
-      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) setCell(i, j, v, elev);
-    };
-    const buildHouse = (r, c, rh, rw, wallType, wallH, doors = [], damagedCorner = false) => {
-      const hStyle = WIN_STYLES[(hCount++) % WIN_STYLES.length];
-      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) if (i >= 0 && j >= 0 && i < N && j < N) winStyleGrid[i][j] = hStyle;
-      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) if (i > 0 && j > 0 && i < N - 1 && j < N - 1) {
-        if (damagedCorner && i >= r + rh - 2 && j >= c + rw - 2) continue;
-        roofs[i][j] = true; roofH[i][j] = wallH;
-      }
-      rect(r + 1, c + 1, rh - 2, rw - 2, 0, 0);
-      for (let j = c; j < c + rw; j++) {
-        setCell(r, j, (j > c + 1 && j < c + rw - 2 && (j - c) % 3 === 0) ? 5 : wallType, wallH);
-        setCell(r + rh - 1, j, (j > c + 1 && j < c + rw - 2 && (j - c) % 3 === 0) ? 5 : wallType, wallH);
-      }
-      for (let i = r; i < r + rh; i++) {
-        setCell(i, c, (i > r + 1 && i < r + rh - 2 && (i - r) % 3 === 0) ? 5 : wallType, wallH);
-        setCell(i, c + rw - 1, (i > r + 1 && i < r + rh - 2 && (i - r) % 3 === 0) ? 5 : wallType, wallH);
-      }
-      if (damagedCorner) {
-        setCell(r + rh - 1, c + rw - 1, 0, 0);
-        setCell(r + rh - 2, c + rw - 1, 4, 0.55);
-        setCell(r + rh - 1, c + rw - 2, 4, 0.45);
-      }
-      for (const [dr, dc] of doors) setCell(dr, dc, 0, 0);
-      if (doors.length > 0) {
-        const used = new Set();
-        for (let di = 0; di < doors.length; di++) {
-          if (used.has(di)) continue;
-          const [dr, dc] = doors[di];
-          const isHoriz = (dr === r || dr === r + rh - 1);
-          const group = [[dr, dc]]; used.add(di);
-          for (let dj = di + 1; dj < doors.length; dj++) {
-            if (used.has(dj)) continue;
-            const [er, ec] = doors[dj];
-            const eHoriz = (er === r || er === r + rh - 1);
-            if (isHoriz && eHoriz && er === dr && group.some(([gr, gc]) => Math.abs(gc - ec) === 1)) { group.push([er, ec]); used.add(dj); }
-            else if (!isHoriz && !eHoriz && ec === dc && group.some(([gr, gc]) => Math.abs(gr - er) === 1)) { group.push([er, ec]); used.add(dj); }
-          }
-          const minR = Math.min(...group.map(p => p[0])), maxR = Math.max(...group.map(p => p[0]));
-          const minC = Math.min(...group.map(p => p[1])), maxC = Math.max(...group.map(p => p[1]));
-          const span = isHoriz ? (maxC - minC + 1) : (maxR - minR + 1);
-          if (span <= 3) {
-            const side = isHoriz ? (dr === r ? 'n' : 's') : (dc === c ? 'w' : 'e');
-            houseDoors.push({ minR, maxR, minC, maxC, isHoriz, side, wallH, open: false, openAmt: 0, targetAmt: 0, span });
+    const groundPatches = [];
+    const richProps = [];
+    const craters = [];
+    const presetHoles = [];
+
+    // Deterministic PRNG so every online player sees the EXACT same rocks, dirt, wrecks & buildings
+    let _seed = 133742;
+    const rnd = () => { _seed = (_seed * 1664525 + 1013904223) >>> 0; return _seed / 4294967296; };
+
+    const CX = 101, CY = 101;
+    const putBox = (x0, y0, x1, y1, cell, hh, isRoof = false, rH = 0) => {
+      for (let r = y0; r <= y1; r++) {
+        for (let c = x0; c <= x1; c++) {
+          if (r > 0 && c > 0 && r < N - 1 && c < N - 1) {
+            g[r][c] = cell; h[r][c] = hh;
+            if (isRoof) { roofs[r][c] = true; roofH[r][c] = rH || hh; }
           }
         }
       }
     };
-    const addRubble = (r, c) => { setCell(r, c, 4, 0.42); setCell(r, c + 1, 4, 0.28); setCell(r + 1, c, 4, 0.35); };
-    const addSandbags = (r, c, len, horiz) => { for (let i = 0; i < len; i++) setCell(horiz ? r : r + i, horiz ? c + i : c, 6, 0.85); };
-    const addFence = (r, c, len, horiz) => { for (let i = 0; i < len; i++) setCell(horiz ? r : r + i, horiz ? c + i : c, 4, 0.92); };
-
-    // === 1–2 STORY RESIDENTIAL NEIGHBORHOOD HOMES (NO SKYSCRAPERS!) ===
-    buildHouse(14, 6, 7, 8, 1, 1.75, [[20, 9], [20, 10]], true);
-    buildHouse(14, 17, 7, 8, 2, 1.72, [[20, 20], [20, 21]], false);
-    addFence(12, 6, 7, true); addFence(12, 17, 7, true);
-    buildHouse(14, 38, 8, 9, 2, 1.85, [[21, 42], [21, 43]], false); // Corner grocery store
-    buildHouse(14, 50, 7, 8, 1, 1.72, [[20, 53], [20, 54]], true);  // Bombed duplex
-    buildHouse(42, 6, 7, 8, 1, 1.72, [[42, 9], [42, 10]], false);
-    buildHouse(42, 17, 7, 8, 2, 2.35, [[42, 20], [42, 21]], true);  // 2-story brick house
-    addFence(50, 6, 6, true);
-    buildHouse(42, 38, 7, 10, 3, 1.82, [[42, 42], [42, 43]], true); // Small strip plaza
-    buildHouse(42, 51, 7, 7, 1, 1.70, [[42, 54], [42, 55]], false);
-
-    // === OUTSKIRT MILITARY ZONES (ROLE-BASED TEAMWORK SPAWNS!) ===
-    buildHouse(3, 24, 6, 14, 3, 2.4, [[8, 30], [8, 31], [8, 32]], false); // Airfield Hangar
-    rect(10, 12, 1, 38, 7, 0.08); // Asphalt runway strip
-    buildHouse(28, 3, 8, 7, 3, 1.9, [[31, 9], [32, 9]], false);   // Motor Pool garage
-    buildHouse(28, 54, 7, 7, 1, 1.75, [[31, 54], [32, 54]], false); // Field Hospital tent
-    rect(54, 24, 6, 16, 7, 1.25); rect(55, 25, 4, 14, 7, 2.25);    // Scout Overlook Ridge
-    addSandbags(54, 27, 4, true); addSandbags(54, 33, 4, true);
-    addSandbags(29, 27, 4, true); addSandbags(35, 33, 4, true);    // Forward Command Post
-    addSandbags(28, 35, 3, false); addSandbags(33, 28, 3, false);
-
-    // === BOMB CRATERS, RUBBLE, BARRICADES & WRECKED CARS ===
-    addRubble(24, 14); addRubble(37, 21); addRubble(25, 45); addRubble(38, 48);
-    addRubble(21, 13); addRubble(21, 57); addRubble(48, 24); addRubble(48, 46);
-    addSandbags(25, 28, 3, true); addSandbags(39, 34, 3, true);
-    rect(26, 20, 1, 2, 6, 0.85); rect(37, 41, 1, 2, 6, 0.85); rect(24, 49, 2, 1, 6, 0.85);
-    const craters = [
-      { x: 31.5, y: 24.5, r: 2.3 }, { x: 22.5, y: 31.5, r: 1.9 },
-      { x: 42.5, y: 32.5, r: 2.2 }, { x: 32.5, y: 38.5, r: 1.8 },
-      { x: 14.5, y: 22.5, r: 1.6 }, { x: 50.5, y: 22.5, r: 1.7 }
-    ];
-    const presetHoles = [
-      { x: 9.5, y: 21.12, z: 0.95, nx: 0, ny: 1, nz: 0, size: 0.064 },
-      { x: 10.1, y: 21.12, z: 0.82, nx: 0, ny: 1, nz: 0, size: 0.054 },
-      { x: 10.4, y: 21.12, z: 1.12, nx: 0, ny: 1, nz: 0, size: 0.072 },
-      { x: 40.5, y: 22.12, z: 0.88, nx: 0, ny: 1, nz: 0, size: 0.064 },
-      { x: 41.2, y: 22.12, z: 1.05, nx: 0, ny: 1, nz: 0, size: 0.054 },
-      { x: 19.5, y: 41.88, z: 0.92, nx: 0, ny: -1, nz: 0, size: 0.076 },
-      { x: 20.1, y: 41.88, z: 0.78, nx: 0, ny: -1, nz: 0, size: 0.054 },
-      { x: 44.5, y: 41.88, z: 0.96, nx: 0, ny: -1, nz: 0, size: 0.064 },
-      { x: 52.5, y: 21.12, z: 0.86, nx: 0, ny: 1, nz: 0, size: 0.082 }
-    ];
-    const vehicleSpawns = [
-      { id: 'suv_1', kind: 'suv',   name: 'TACTICAL SUV',    x: 13.5, y: 31.5, angle: 0,          seats: 4, col: '#4b5563' },
-      { id: 'bug_1', kind: 'buggy', name: 'SCOUT BUGGY',     x: 32.5, y: 51.0, angle: -Math.PI/2, seats: 2, col: '#78716c' },
-      { id: 'trk_1', kind: 'truck', name: 'TROOP TRANSPORT', x: 13.5, y: 36.0, angle: 0,          seats: 4, col: '#4d5b44' },
-      { id: 'suv_2', kind: 'suv',   name: 'AIRFIELD SUV',    x: 24.5, y: 12.2, angle: 0,          seats: 4, col: '#3b4a5a' }
-    ];
-    const jobSpawns = {
-      af_leader: { zone: 'AIRFIELD HANGAR',      x: 30.5, y: 10.5, allies: ['AIR FORCE PILOT', 'GROUND CREW'] },
-      af_pilot:  { zone: 'AIRFIELD RUNWAY',      x: 33.0, y: 11.2, allies: ['AIR FORCE LEADER', 'GROUND CREW'] },
-      scout:     { zone: 'SCOUT OVERLOOK RIDGE', x: 31.5, y: 56.5, allies: ['SNIPER SPOTTER', 'RECON'] },
-      infantry:  { zone: 'FORWARD COMMAND POST', x: 31.5, y: 32.5, allies: ['TACTICAL SUPPORT', 'MEDIC'] },
-      armor:     { zone: 'MOTOR POOL LOT',       x: 11.8, y: 32.0, allies: ['ENGINEER / MECHANIC'] },
-      engineer:  { zone: 'MOTOR POOL GARAGE',    x: 11.8, y: 34.5, allies: ['ARMOR / DRIVER'] },
-      medic:     { zone: 'FIELD HOSPITAL TENT',  x: 52.0, y: 31.5, allies: ['INFANTRY', 'SUPPORT'] },
-      support:   { zone: 'FORWARD COMMAND POST', x: 33.5, y: 33.5, allies: ['GROUND INFANTRY', 'MEDIC'] }
+    const clearRect = (x0, y0, x1, y1) => {
+      for (let r = y0; r <= y1; r++) {
+        for (let c = x0; c <= x1; c++) {
+          if (r > 0 && c > 0 && r < N - 1 && c < N - 1) {
+            g[r][c] = 0; h[r][c] = 0; roofs[r][c] = false; roofH[r][c] = 0;
+          }
+        }
+      }
     };
+    const addHouse = (x0, y0, w, d, opts = {}) => {
+      const x1 = x0 + w - 1, y1 = y0 + d - 1;
+      const wh = opts.stories === 2 ? 3.9 : 2.35;
+      const wStyle = opts.wStyle || (opts.stories === 2 ? 'white-grid' : (rnd() < 0.5 ? 'plain' : 'sandstone-slat'));
+      for (let r = y0; r <= y1; r++) {
+        for (let c = x0; c <= x1; c++) {
+          if (r <= 1 || c <= 1 || r >= N - 2 || c >= N - 2) continue;
+          const onEdge = (r === y0 || r === y1 || c === x0 || c === x1);
+          if (onEdge) {
+            const isWin = ((r === y0 || r === y1) && (c - x0) % 2 === 1 && c !== x1) ||
+                          ((c === x0 || c === x1) && (r - y0) % 2 === 1 && r !== y1);
+            g[r][c] = isWin ? 5 : 1;
+            h[r][c] = wh;
+            roofs[r][c] = true; roofH[r][c] = wh;
+            winStyleGrid[r][c] = wStyle;
+          } else {
+            g[r][c] = 0; h[r][c] = 0; roofs[r][c] = false; roofH[r][c] = wh;
+          }
+        }
+      }
+      // Doorway aligned flush with exterior wall
+      const dc = x0 + Math.floor(w / 2);
+      if (dc > 2 && dc < N - 3 && y1 < N - 3) {
+        g[y1][dc] = 0; h[y1][dc] = 0; roofs[y1][dc] = false;
+        houseDoors.push({ r: y1, c: dc, side: 's', h: 1.95 });
+      }
+      // Bombed corner damage
+      if (opts.damagedCorner) {
+        g[y0][x1] = 2; h[y0][x1] = 0.65; roofs[y0][x1] = false;
+        if (x1 - 1 > x0) { g[y0][x1 - 1] = 2; h[y0][x1 - 1] = 0.45; }
+        richProps.push({ k: 'rubble', x: x1 + 0.4, y: y0 - 0.3, s: 0.9, col: '#6b6259' });
+        richProps.push({ k: 'rubble', x: x1 + 0.9, y: y0 + 0.4, s: 0.65, col: '#57534e' });
+        groundPatches.push({ x: x1, y: y0, rx: 2.2, ry: 2.0, col: '#3a322c', z: 0.022 });
+      }
+      // Dirt yard / driveway patch around each house
+      groundPatches.push({ x: x0 + w * 0.5, y: y1 + 1.6, rx: w * 0.42, ry: 1.8, col: '#5a4d3f', z: 0.015 });
+      // Pre-shot bullet cluster on a front wall
+      if (rnd() < 0.72) {
+        const bx = x0 + 1.2 + rnd() * Math.max(1, w - 2.4);
+        const by = y1 + 0.13;
+        for (let i = 0; i < 3; i++) {
+          presetHoles.push({ x: bx + (rnd() - 0.5) * 0.7, y: by, z: 0.65 + rnd() * 0.75, nx: 0, ny: 1, nz: 0, size: 0.052 + rnd() * 0.025 });
+        }
+      }
+    };
+
+    // --- 1. Main Paved Asphalt Road Network + Lane Stripes, Crosswalks & Sidewalk Curbs ---
+    for (let i = 10; i < N - 10; i += 8) {
+      // Main North-South & East-West Asphalt Boulevards + Sidewalk Curbs
+      groundPatches.push({ x: CX, y: i, rx: 5.2, ry: 4.3, col: '#71717a', z: 0.009 });
+      groundPatches.push({ x: i, y: CY, rx: 4.3, ry: 5.2, col: '#71717a', z: 0.009 });
+      groundPatches.push({ x: CX, y: i, rx: 4.3, ry: 4.3, col: '#2c2d30', z: 0.013 });
+      groundPatches.push({ x: i, y: CY, rx: 4.3, ry: 4.3, col: '#2c2d30', z: 0.013 });
+      // Dashed yellow centerlines
+      if (Math.abs(i - CY) > 6) groundPatches.push({ x: CX, y: i, rx: 0.14, ry: 1.5, col: '#facc15', z: 0.018 });
+      if (Math.abs(i - CX) > 6) groundPatches.push({ x: i, y: CY, rx: 1.5, ry: 0.14, col: '#facc15', z: 0.018 });
+      // Solid white shoulder lines
+      if (Math.abs(i - CY) > 6) {
+        groundPatches.push({ x: CX - 3.6, y: i, rx: 0.10, ry: 3.9, col: '#e5e7eb', z: 0.017 });
+        groundPatches.push({ x: CX + 3.6, y: i, rx: 0.10, ry: 3.9, col: '#e5e7eb', z: 0.017 });
+      }
+      if (Math.abs(i - CX) > 6) {
+        groundPatches.push({ x: i, y: CY - 3.6, rx: 3.9, ry: 0.10, col: '#e5e7eb', z: 0.017 });
+        groundPatches.push({ x: i, y: CY + 3.6, rx: 3.9, ry: 0.10, col: '#e5e7eb', z: 0.017 });
+      }
+      // Outer dirt ring road
+      groundPatches.push({ x: 24, y: i, rx: 3.6, ry: 4.2, col: '#695846', z: 0.013 });
+      groundPatches.push({ x: N - 24, y: i, rx: 3.6, ry: 4.2, col: '#695846', z: 0.013 });
+      groundPatches.push({ x: i, y: 24, rx: 4.2, ry: 3.6, col: '#695846', z: 0.013 });
+      groundPatches.push({ x: i, y: N - 24, rx: 4.2, ry: 3.6, col: '#695846', z: 0.013 });
+    }
+    // Scattered natural dirt, mud, gravel & dry-grass ground patches across the giant 202x202 map
+    const dirtCols = ['#5c4c3b', '#6b5a46', '#4f4337', '#635c51', '#4b4b38', '#52463a', '#3d3631'];
+    for (let i = 0; i < 165; i++) {
+      const px = 8 + rnd() * (N - 16);
+      const py = 8 + rnd() * (N - 16);
+      groundPatches.push({
+        x: px, y: py,
+        rx: 2.0 + rnd() * 5.2,
+        ry: 1.8 + rnd() * 4.8,
+        col: dirtCols[Math.floor(rnd() * dirtCols.length)],
+        z: 0.010 + (i % 5) * 0.003
+      });
+    }
+
+    // --- 2. Dense Residential Neighborhood Blocks (1–2 Story Homes, NO Skyscrapers!) ---
+    const blockCoords = [
+      // NW neighborhood
+      [44,44],[58,44],[72,44],[44,60],[58,60],[72,60],[44,76],[58,76],[72,76],
+      // NE neighborhood
+      [120,44],[136,44],[152,44],[120,60],[136,60],[152,60],[120,76],[136,76],[152,76],
+      // SW neighborhood
+      [44,120],[58,120],[72,120],[44,136],[58,136],[72,136],[44,152],[58,152],[72,152],
+      // SE neighborhood
+      [120,120],[136,120],[152,120],[120,136],[136,136],[152,136],[120,152],[136,152],[152,152],
+      // Strip plaza & corner stores near center crossroads
+      [84,84],[110,84],[84,110],[110,110]
+    ];
+    for (let i = 0; i < blockCoords.length; i++) {
+      const [bx, by] = blockCoords[i];
+      const w = (i >= 36) ? 7 : (6 + (i % 3));
+      const d = (i >= 36) ? 6 : (5 + ((i + 1) % 3));
+      addHouse(bx, by, w, d, { stories: (i % 4 === 0 ? 2 : 1), damagedCorner: (i % 3 === 0) });
+    }
+
+    // --- 3. Five Outskirt Military Zones ---
+    // North: Airfield & Hangar
+    for (let rx = 74; rx <= 128; rx += 6) {
+      groundPatches.push({ x: rx, y: 20, rx: 3.4, ry: 2.8, col: '#2f3237', z: 0.016 });
+    }
+    putBox(90, 11, 108, 12, 1, 4.2, true, 4.2); // Hangar back wall
+    putBox(90, 11, 91, 18, 1, 4.2, true, 4.2);  // Hangar west wall
+    putBox(107, 11, 108, 18, 1, 4.2, true, 4.2); // Hangar east wall
+    richProps.push({ k: 'radar', x: 114, y: 15, s: 1.4, col: '#94a3b8' });
+    richProps.push({ k: 'tower', x: 85, y: 15, s: 1.3, col: '#64748b' });
+
+    // West: Motor Pool
+    groundPatches.push({ x: 22, y: CY, rx: 9.5, ry: 11.5, col: '#47433e', z: 0.016 });
+    putBox(14, 92, 18, 93, 2, 1.1);
+    putBox(14, 109, 18, 110, 2, 1.1);
+    richProps.push({ k: 'barrel', x: 19.5, y: 94.5, s: 1.0, col: '#b91c1c' });
+    richProps.push({ k: 'barrel', x: 20.4, y: 94.6, s: 1.0, col: '#4d5b44' });
+    richProps.push({ k: 'crate',  x: 19.0, y: 106.5, s: 1.1, col: '#92704a' });
+
+    // East: Field Hospital Tent
+    groundPatches.push({ x: 178, y: CY, rx: 8.5, ry: 8.5, col: '#5c5346', z: 0.016 });
+    putBox(174, 98, 182, 99, 2, 1.6);
+    putBox(174, 103, 182, 104, 2, 1.6);
+    richProps.push({ k: 'medcrate', x: 178, y: 101.2, s: 1.0, col: '#e2e8f0' });
+
+    // South: Scout Overlook Rocky Ridge
+    for (let i = 0; i < 18; i++) {
+      const rx = 86 + rnd() * 30, ry = 172 + rnd() * 14;
+      richProps.push({ k: 'rock', x: rx, y: ry, s: 0.9 + rnd() * 1.6, col: rnd() < 0.5 ? '#78716c' : '#57534e' });
+    }
+    richProps.push({ k: 'tower', x: CX, y: 184, s: 1.5, col: '#475569' });
+
+    // Intersection zebra crosswalk stripes around center plaza
+    for (let s = -3.0; s <= 3.0; s += 1.0) {
+      groundPatches.push({ x: CX + s, y: CY - 5.2, rx: 0.24, ry: 0.9, col: '#f8fafc', z: 0.019 });
+      groundPatches.push({ x: CX + s, y: CY + 5.2, rx: 0.24, ry: 0.9, col: '#f8fafc', z: 0.019 });
+      groundPatches.push({ x: CX - 5.2, y: CY + s, rx: 0.9, ry: 0.24, col: '#f8fafc', z: 0.019 });
+      groundPatches.push({ x: CX + 5.2, y: CY + s, rx: 0.9, ry: 0.24, col: '#f8fafc', z: 0.019 });
+    }
+    // Airfield runway white centerline dashes
+    for (let rx = 76; rx <= 126; rx += 8) {
+      groundPatches.push({ x: rx, y: 20, rx: 1.8, ry: 0.22, col: '#f8fafc', z: 0.020 });
+    }
+    // Center: Forward Command Post
+    clearRect(CX - 5, CY - 5, CX + 5, CY + 5);
+    groundPatches.push({ x: CX, y: CY, rx: 7.5, ry: 7.5, col: '#4a453f', z: 0.017 });
+    richProps.push({ k: 'sandbag', x: CX - 3.6, y: CY - 3.6, s: 1.2, col: '#a89878' });
+    richProps.push({ k: 'sandbag', x: CX + 3.6, y: CY - 3.6, s: 1.2, col: '#a89878' });
+    richProps.push({ k: 'sandbag', x: CX - 3.6, y: CY + 3.6, s: 1.2, col: '#a89878' });
+    richProps.push({ k: 'sandbag', x: CX + 3.6, y: CY + 3.6, s: 1.2, col: '#a89878' });
+    richProps.push({ k: 'tower',   x: CX + 1.8, y: CY - 1.8, s: 1.2, col: '#64748b' });
+
+    // --- 4. Bomb Craters & Scorch Marks ---
+    for (let i = 0; i < 24; i++) {
+      const cx = 28 + rnd() * (N - 56), cy = 28 + rnd() * (N - 56);
+      const rad = 1.6 + rnd() * 2.2;
+      craters.push({ x: cx, y: cy, r: rad });
+      groundPatches.push({ x: cx, y: cy, rx: rad, ry: rad * 0.92, col: '#221f1c', z: 0.024 });
+      richProps.push({ k: 'rubble', x: cx + rad * 0.7, y: cy - rad * 0.4, s: 0.75, col: '#57534e' });
+    }
+
+    // --- 5. Tons of Realistic Objects Scattered Across the Entire 202x202 Map ---
+    const propTypes = [
+      { k: 'rock',      cols: ['#78716c', '#6b655f', '#57534e'] },
+      { k: 'boulder',   cols: ['#5c5752', '#4f4a45', '#6e6861'] },
+      { k: 'barrel',    cols: ['#b91c1c', '#4d5b44', '#475569'] },
+      { k: 'crate',     cols: ['#92704a', '#7c5d3a', '#6b5335'] },
+      { k: 'barrier',   cols: ['#9ca3af', '#78716c', '#8b857e'] },
+      { k: 'sandbag',   cols: ['#a89878', '#968768'] },
+      { k: 'barrier',   cols: ['#6b7280', '#57534e', '#78716c'] },
+      { k: 'stump',     cols: ['#5c4033', '#4e3629'] },
+      { k: 'pole',      cols: ['#52525b', '#3f3f46'] },
+      { k: 'cone',      cols: ['#ea580c', '#f97316'] },
+      { k: 'rubble',    cols: ['#6b6259', '#57534e', '#4b4641'] }
+    ];
+    for (let i = 0; i < 380; i++) {
+      const px = 6 + rnd() * (N - 12);
+      const py = 6 + rnd() * (N - 12);
+      // Skip placing props inside solid walls or directly on center command post
+      const ix = Math.floor(px), iy = Math.floor(py);
+      if (ix < 2 || iy < 2 || ix >= N - 2 || iy >= N - 2) continue;
+      if (h[iy][ix] > 0.2) continue;
+      if (Math.hypot(px - CX, py - CY) < 5.5) continue;
+      const t = propTypes[Math.floor(rnd() * propTypes.length)];
+      const col = t.cols[Math.floor(rnd() * t.cols.length)];
+      richProps.push({ k: t.k, x: px, y: py, s: 0.65 + rnd() * 0.95, rot: rnd() * Math.PI * 2, col });
+    }
+
+    // --- 6. Ten Drivable Multi-Seat Vehicles Across the Giant Map ---
+    const vehicleSpawns = [
+      { id: 'suv_1', kind: 'suv',   name: 'TACTICAL SUV',    x: CX - 5.5, y: CY - 1.5, angle: 0,           seats: 4, col: '#4b5563' },
+      { id: 'bug_1', kind: 'buggy', name: 'SCOUT BUGGY',     x: CX + 4.5, y: 170.0,    angle: -Math.PI/2,  seats: 2, col: '#78716c' },
+      { id: 'trk_1', kind: 'truck', name: 'TROOP TRANSPORT', x: 25.0,     y: CY + 4.0, angle: 0,           seats: 4, col: '#4d5b44' },
+      { id: 'suv_2', kind: 'suv',   name: 'AIRFIELD SUV',    x: 98.0,     y: 26.5,     angle: 0,           seats: 4, col: '#3b4a5a' },
+      { id: 'trk_2', kind: 'truck', name: 'CONVOY TRUCK',    x: 170.0,    y: CY - 4.0, angle: Math.PI,     seats: 4, col: '#57534e' },
+      { id: 'bug_2', kind: 'buggy', name: 'RECON BUGGY',     x: 62.0,     y: CX,       angle: 0,           seats: 2, col: '#6b5e4c' },
+      { id: 'suv_3', kind: 'suv',   name: 'WEST PATROL SUV', x: 26.0,     y: 52.0,     angle: Math.PI/2,   seats: 4, col: '#334155' },
+      { id: 'suv_4', kind: 'suv',   name: 'EAST PATROL SUV', x: 172.0,    y: 148.0,    angle: -Math.PI/2,  seats: 4, col: '#3f4a3c' },
+      { id: 'bug_3', kind: 'buggy', name: 'AIRFIELD BUGGY',  x: 112.0,    y: 26.0,     angle: Math.PI,     seats: 2, col: '#7c6f5b' },
+      { id: 'trk_3', kind: 'truck', name: 'SOUTH TRANSPORT', x: CX - 4.0, y: 158.0,    angle: -Math.PI/2,  seats: 4, col: '#4b5643' },
+      { id: 'suv_5', kind: 'suv',   name: 'NW PATROL SUV',   x: 52.0,     y: 52.0,     angle: 0,           seats: 4, col: '#475569' },
+      { id: 'suv_6', kind: 'suv',   name: 'NE COMMAND SUV',  x: 146.0,    y: 52.0,     angle: Math.PI,     seats: 4, col: '#1e293b' },
+      { id: 'bug_4', kind: 'buggy', name: 'SW SCOUT BUGGY',  x: 52.0,     y: 148.0,    angle: -Math.PI/2,  seats: 2, col: '#78716c' },
+      { id: 'bug_5', kind: 'buggy', name: 'SE SCOUT BUGGY',  x: 146.0,    y: 148.0,    angle: Math.PI/2,   seats: 2, col: '#57534e' },
+      { id: 'trk_4', kind: 'truck', name: 'SUPPLY TRUCK',    x: CX + 4.0, y: 66.0,     angle: Math.PI/2,   seats: 4, col: '#3f6212' },
+      { id: 'suv_7', kind: 'suv',   name: 'HOSPITAL SUV',    x: 170.0,    y: CY + 4.0, angle: Math.PI,     seats: 4, col: '#e2e8f0' },
+      { id: 'bug_6', kind: 'buggy', name: 'MOTORPOOL BUGGY', x: 25.0,     y: CY - 5.0, angle: 0,           seats: 2, col: '#64748b' },
+      { id: 'suv_8', kind: 'suv',   name: 'MAIN AVE SEDAN',  x: CX - 2.2, y: 128.0,    angle: -Math.PI/2,  seats: 4, col: '#7f1d1d' }
+    ];
+
+    const jobSpawns = {
+      af_leader: { zone: 'AIRFIELD HANGAR',      x: 98.5,  y: 20.5,  allies: ['AIR FORCE PILOT', 'GROUND CREW'] },
+      af_pilot:  { zone: 'AIRFIELD RUNWAY',      x: 103.5, y: 21.5,  allies: ['AIR FORCE LEADER', 'GROUND CREW'] },
+      scout:     { zone: 'SCOUT OVERLOOK RIDGE', x: CX,    y: 170.5, allies: ['SNIPER SPOTTER', 'RECON'] },
+      infantry:  { zone: 'FORWARD COMMAND POST', x: CX,    y: CY,    allies: ['TACTICAL SUPPORT', 'MEDIC'] },
+      armor:     { zone: 'MOTOR POOL LOT',       x: 24.5,  y: CY,    allies: ['ENGINEER', 'INFANTRY'] },
+      engineer:  { zone: 'MOTOR POOL BAY',       x: 22.5,  y: CY+5,  allies: ['ARMOR / DRIVER', 'SUPPORT'] },
+      medic:     { zone: 'FIELD HOSPITAL',       x: 175.5, y: CY,    allies: ['INFANTRY', 'SUPPORT'] },
+      support:   { zone: 'FORWARD COMMAND POST', x: CX+3,  y: CY+2,  allies: ['GROUND INFANTRY', 'MEDIC'] }
+    };
+
+    const spBlue = [[98.5,20.5],[24.5,CY],[CX,CY],[CX,170.5],[175.5,CY]];
+    const spRed  = [[146,68],[146,132],[56,68],[56,132],[122,94]];
     return {
-      name: 'BOMBED NEIGHBORHOOD', desc: 'Prototype 01 • War-torn 1–2 story homes, craters, ash & drivable multi-seat cars',
+      name: 'BOMBED NEIGHBORHOOD', desc: 'Prototype 01 • 10x Giant 202×202 War-Torn Map • Invisible 42m Red Walls • Dirt, Rocks & Realistic Props',
       skyTop: '#3e3a36', skyBot: '#8b7d6b', ceilTop: '#564d44', ceilBot: '#3a342e',
-      fogColor: [118, 108, 96], palette: 'dust', isNeighborhood: true,
+      fogColor: [118, 108, 96], palette: 'dust', isNeighborhood: true, invisibleBoundary: true, boundaryHeight: BOUND_H,
       grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
-      craters, presetHoles, vehicleSpawns, jobSpawns,
-      blueBase: { x: 12.5, y: 32.5 }, redBase: { x: 51.5, y: 31.5 },
-      spawnsBlue: [[30.5,10.5],[11.8,32.0],[31.5,32.5],[31.5,56.5],[52.0,31.5]],
-      spawnsRed:  [[44.0,26.0],[46.0,38.0],[21.0,25.0],[21.0,39.0],[36.0,24.0]],
-      spawns: [[30.5,10.5],[11.8,32.0],[31.5,32.5],[31.5,56.5],[52.0,31.5],[44.0,26.0],[46.0,38.0],[21.0,25.0],[21.0,39.0],[36.0,24.0]],
-      flags: [{ id: 'A', x: 31.5, y: 31.5, owner: 'neutral', prog: 0 }, { id: 'B', x: 42.5, y: 24.5, owner: 'neutral', prog: 0 }, { id: 'C', x: 20.5, y: 39.5, owner: 'neutral', prog: 0 }],
+      craters, presetHoles, groundPatches, richProps, vehicleSpawns, jobSpawns,
+      blueBase: { x: 24.5, y: CY }, redBase: { x: 175.5, y: CY },
+      spawnsBlue: spBlue,
+      spawnsRed:  spRed,
+      spawns: spBlue.concat(spRed),
+      flags: [
+        { id: 'A', x: CX, y: CY, owner: 'neutral', prog: 0 },
+        { id: 'B', x: 144.5, y: 74.5, owner: 'neutral', prog: 0 },
+        { id: 'C', x: 56.5, y: 128.5, owner: 'neutral', prog: 0 }
+      ],
       bots: 8
     };
   }
@@ -1696,6 +1840,7 @@
         const nH = HAt(r-1, c), sH = HAt(r+1, c), wH = HAt(r, c-1), eH = HAt(r, c+1);
         const expN = h > nH + 0.01, expS = h > sH + 0.01, expW = h > wH + 0.01, expE = h > eH + 0.01;
         const isOuter = (r === 0 || c === 0 || r === N - 1 || c === N - 1);
+        if (isOuter && m.invisibleBoundary) continue;
         const tall = h >= 2.2 && !isOuter;
 
         // --- THIN DOUBLE-BRICK HOUSE WALLS (0.24m = ~2 bricks side-by-side!), solid filled-in walls & reveals, ONLY see-through windows! ---
@@ -2849,12 +2994,14 @@
   // --- High-FPS Pure WebGL 1.0 Realistic Shader Engine (PBR-lite Lighting, Procedural Textures, LOD & Adaptive Quality) ---
   // --- Hardware-Aware 12-Device Profile Engine & Safe Live Quality Governor ---
   const TIER_LEVELS = [
-    { tier: 'ECO',      dprCap: 1.0,  view: 102, fogStart: 22,  fogEnd: 112, lodStart: 8,  lodRange: 22, ashCap: 18 },
-    { tier: 'MED',      dprCap: 1.35, view: 144, fogStart: 32,  fogEnd: 158, lodStart: 11, lodRange: 30, ashCap: 38 },
-    { tier: 'HIGH',     dprCap: 1.75, view: 204, fogStart: 48,  fogEnd: 222, lodStart: 16, lodRange: 44, ashCap: 68 },
-    { tier: 'ULTRA',    dprCap: 2.0,  view: 278, fogStart: 68,  fogEnd: 298, lodStart: 26, lodRange: 58, ashCap: 105 },
-    { tier: 'CINEMA',   dprCap: 2.0,  view: 345, fogStart: 92,  fogEnd: 375, lodStart: 36, lodRange: 72, ashCap: 145 },
-    { tier: 'REALISM+', dprCap: 2.0,  view: 410, fogStart: 112, fogEnd: 440, lodStart: 44, lodRange: 88, ashCap: 190 },
+    { tier: 'ECO',      dprCap: 1.0,  view: 112, fogStart: 24,  fogEnd: 124, lodStart: 8,  lodRange: 24, ashCap: 20 },
+    { tier: 'MED',      dprCap: 1.35, view: 162, fogStart: 36,  fogEnd: 178, lodStart: 12, lodRange: 34, ashCap: 42 },
+    { tier: 'HIGH',     dprCap: 1.75, view: 228, fogStart: 52,  fogEnd: 248, lodStart: 18, lodRange: 48, ashCap: 76 },
+    { tier: 'ULTRA',    dprCap: 2.0,  view: 296, fogStart: 72,  fogEnd: 318, lodStart: 28, lodRange: 64, ashCap: 115 },
+    { tier: 'CINEMA',   dprCap: 2.15, view: 356, fogStart: 92,  fogEnd: 382, lodStart: 38, lodRange: 80, ashCap: 155 },
+    { tier: 'REALISM+', dprCap: 2.25, view: 416, fogStart: 116, fogEnd: 446, lodStart: 48, lodRange: 96, ashCap: 195 },
+    { tier: 'EXTREME',  dprCap: 2.4,  view: 468, fogStart: 138, fogEnd: 500, lodStart: 60, lodRange: 118, ashCap: 230 },
+    { tier: 'PHOTO+',   dprCap: 2.5,  view: 520, fogStart: 160, fogEnd: 560, lodStart: 72, lodRange: 140, ashCap: 265 }
   ];
   function detectDeviceProfile() {
     const ua = (navigator.userAgent || '');
@@ -3433,7 +3580,7 @@
       gl.uniform1f(loc.uFogEnd, perfStats.fogEnd);
       gl.uniform1f(loc.uLodStart, perfStats.lodStart);
       gl.uniform1f(loc.uLodRange, perfStats.lodRange);
-      gl.uniform1f(loc.uQuality, perfStats.tier === 'REALISM+' ? 3.2 : perfStats.tier === 'CINEMA' ? 2.6 : perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
+      gl.uniform1f(loc.uQuality, perfStats.tier === 'PHOTO+' ? 4.2 : perfStats.tier === 'EXTREME' ? 3.7 : perfStats.tier === 'REALISM+' ? 3.2 : perfStats.tier === 'CINEMA' ? 2.6 : perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
       gl.uniform1f(loc.uClipActive, 0.0);
 
       // Ordered zero-flicker draw passes: ground -> shadows -> solid 3D walls/trim -> windows
@@ -3991,38 +4138,93 @@
         const nf = (nx, ny, nz) => [nx * ca - ny * sa, nx * sa + ny * ca, nz];
         const v000=xf(lx0,ly0,lz0), v100=xf(lx1,ly0,lz0), v110=xf(lx1,ly1,lz0), v010=xf(lx0,ly1,lz0);
         const v001=xf(lx0,ly0,lz1), v101=xf(lx1,ly0,lz1), v111=xf(lx1,ly1,lz1), v011=xf(lx0,ly1,lz1);
-        const q = (a,b,c,d,n,sh=1.0) => {
-          const r=Math.min(1,rgb[0]*sh), g=Math.min(1,rgb[1]*sh), bl=Math.min(1,rgb[2]*sh);
-          vv.push(a[0],a[1],a[2],r,g,bl,n[0],n[1],n[2],em,kind, b[0],b[1],b[2],r,g,bl,n[0],n[1],n[2],em,kind, c[0],c[1],c[2],r,g,bl,n[0],n[1],n[2],em,kind,
-                  a[0],a[1],a[2],r,g,bl,n[0],n[1],n[2],em,kind, c[0],c[1],c[2],r,g,bl,n[0],n[1],n[2],em,kind, d[0],d[1],d[2],r,g,bl,n[0],n[1],n[2],em,kind);
+        const q = (a, b, c, d, n, l) => {
+          for (const p of [a, b, c, a, c, d]) vv.push(p[0], p[1], p[2], rgb[0]*l, rgb[1]*l, rgb[2]*l, n[0], n[1], n[2], em, kind);
         };
-        q(v001,v101,v111,v011,nf(0,0,1),1.06); q(v000,v010,v110,v100,nf(0,0,-1),0.72);
-        q(v100,v110,v111,v101,nf(1,0,0),1.00); q(v010,v000,v001,v011,nf(-1,0,0),0.90);
-        q(v000,v100,v101,v001,nf(0,-1,0),0.94); q(v110,v010,v011,v111,nf(0,1,0),0.88);
+        q(v001,v101,v111,v011,nf(0,0,1),1.08);
+        q(v100,v110,v111,v101,nf(1,0,0),1.02); q(v010,v000,v001,v011,nf(-1,0,0),0.88);
+        q(v000,v100,v101,v001,nf(0,-1,0),0.95); q(v110,v010,v011,v111,nf(0,1,0),0.86);
+      };
+      const pushWheel = (vx, vy, vAng, lx, ly, steer, spin, rad, wid) => {
+        const ca = Math.cos(vAng), sa = Math.sin(vAng);
+        const wx = vx + lx * ca - ly * sa, wy = vy + lx * sa + ly * ca;
+        const wAng = vAng + steer;
+        const cw = Math.cos(wAng), sw = Math.sin(wAng);
+        const segs = 8;
+        const tire = hexToRGB('#111827'), rim = hexToRGB('#94a3b8');
+        const pt = (r, a, yOff) => {
+          const rx = Math.cos(a) * r, rz = rad + Math.sin(a) * r;
+          return [wx + rx * cw - yOff * sw, wy + rx * sw + yOff * cw, rz];
+        };
+        for (let i = 0; i < segs; i++) {
+          const a0 = spin + (i / segs) * Math.PI * 2;
+          const a1 = spin + ((i + 1) / segs) * Math.PI * 2;
+          const nAng = (a0 + a1) * 0.5;
+          const nx = Math.cos(nAng) * cw, ny = Math.cos(nAng) * sw, nz = Math.sin(nAng);
+          const p0 = pt(rad, a0, -wid*0.5), p1 = pt(rad, a1, -wid*0.5);
+          const p2 = pt(rad, a1,  wid*0.5), p3 = pt(rad, a0,  wid*0.5);
+          const lt = 0.85 + 0.25 * Math.max(0, nz);
+          for (const p of [p0,p1,p2,p0,p2,p3]) vv.push(p[0],p[1],p[2], tire[0]*lt,tire[1]*lt,tire[2]*lt, nx,ny,nz, 0.0, 5);
+          // Alloy hubcap disc face
+          const sSide = ly >= 0 ? wid*0.51 : -wid*0.51;
+          const h0 = pt(0, 0, sSide), h1 = pt(rad*0.58, a0, sSide), h2 = pt(rad*0.58, a1, sSide);
+          for (const p of [h0,h1,h2]) vv.push(p[0],p[1],p[2], rim[0],rim[1],rim[2], -sw*(ly>=0?1:-1), cw*(ly>=0?1:-1), 0, 0.0, 5);
+        }
       };
       for (const v of vehs) {
-        const len = v.kind === 'truck' ? 2.55 : (v.kind === 'buggy' ? 1.75 : 2.15);
-        const hw = v.kind === 'truck' ? 0.92 : 0.80;
+        const len = v.kind === 'truck' ? 2.68 : (v.kind === 'buggy' ? 1.86 : 2.28);
+        const hw = v.kind === 'truck' ? 0.96 : 0.84;
         const hL = len * 0.5;
-        pushVBox(v.x, v.y, v.angle, -hL, -hw, 0.24, hL, hw, 0.72, v.col);
-        pushVBox(v.x, v.y, v.angle, -hL * 0.72, -hw + 0.06, 1.24, hL * 0.35, hw - 0.06, 1.38, v.col);
-        pushVBox(v.x, v.y, v.angle, hL * 0.30, -hw + 0.08, 0.72, hL * 0.38, hw - 0.08, 1.26, '#1e293b');
-        pushVBox(v.x, v.y, v.angle, hL - 0.04, -hw + 0.14, 0.44, hL + 0.05, -hw + 0.34, 0.58, '#fef08a', 0.95);
-        pushVBox(v.x, v.y, v.angle, hL - 0.04, hw - 0.34, 0.44, hL + 0.05, hw - 0.14, 0.58, '#fef08a', 0.95);
-        pushVBox(v.x, v.y, v.angle, -hL - 0.05, -hw + 0.14, 0.44, -hL + 0.04, -hw + 0.34, 0.58, '#ef4444', 0.88);
-        pushVBox(v.x, v.y, v.angle, -hL - 0.05, hw - 0.34, 0.44, -hL + 0.04, hw - 0.14, 0.58, '#ef4444', 0.88);
-        for (const wx of [-hL + 0.42, hL - 0.42]) {
-          for (const wy of [-hw - 0.08, hw - 0.06]) {
-            pushVBox(v.x, v.y, v.angle, wx - 0.24, wy, 0.0, wx + 0.24, wy + 0.16, 0.46, '#111827');
-          }
+        const darkTrim = '#18181b', chrome = '#cbd5e1', glass = '#0f172a';
+        // Lower chassis, rocker skirts & bumpers
+        pushVBox(v.x, v.y, v.angle, -hL, -hw, 0.22, hL, hw, 0.72, v.col);
+        pushVBox(v.x, v.y, v.angle, hL - 0.08, -hw + 0.02, 0.20, hL + 0.12, hw - 0.02, 0.44, darkTrim);
+        pushVBox(v.x, v.y, v.angle, -hL - 0.12, -hw + 0.02, 0.20, -hL + 0.08, hw - 0.02, 0.44, darkTrim);
+        // Sculpted hood ridge + chrome front grille
+        pushVBox(v.x, v.y, v.angle, hL * 0.34, -hw + 0.06, 0.72, hL * 0.96, hw - 0.06, 0.82, v.col);
+        pushVBox(v.x, v.y, v.angle, hL - 0.01, -hw * 0.52, 0.46, hL + 0.06, hw * 0.52, 0.68, chrome, 0.05);
+        // Sculpted roof, pillars & glass greenhouse
+        const cabFront = hL * 0.34, cabBack = -hL * 0.74;
+        pushVBox(v.x, v.y, v.angle, cabBack, -hw + 0.08, 1.28, cabFront - 0.06, hw - 0.08, 1.42, v.col);
+        pushVBox(v.x, v.y, v.angle, cabFront - 0.10, -hw + 0.10, 0.72, cabFront + 0.02, hw - 0.10, 1.30, glass, 0.08);
+        pushVBox(v.x, v.y, v.angle, cabBack - 0.02, -hw + 0.10, 0.74, cabBack + 0.08, hw - 0.10, 1.30, glass, 0.06);
+        // A/C Pillars + Roof rack bar
+        for (const py of [-hw + 0.09, hw - 0.15]) {
+          pushVBox(v.x, v.y, v.angle, cabFront - 0.12, py, 0.72, cabFront - 0.02, py + 0.06, 1.32, darkTrim);
+          pushVBox(v.x, v.y, v.angle, cabBack + 0.02, py, 0.72, cabBack + 0.12, py + 0.06, 1.32, darkTrim);
         }
+        if (v.kind === 'suv' || v.kind === 'truck') {
+          pushVBox(v.x, v.y, v.angle, -hL * 0.42, -hw * 0.55, 1.42, hL * 0.12, hw * 0.55, 1.48, darkTrim);
+          pushVBox(v.x, v.y, v.angle, hL * 0.06, -hw * 0.42, 1.46, hL * 0.14, -hw * 0.05, 1.54, '#38bdf8', 0.92);
+          pushVBox(v.x, v.y, v.angle, hL * 0.06,  hw * 0.05, 1.46, hL * 0.14,  hw * 0.42, 1.54, '#ef4444', 0.92);
+        }
+        // Glowing LED headlights & taillights
+        pushVBox(v.x, v.y, v.angle, hL - 0.02, -hw + 0.12, 0.48, hL + 0.07, -hw + 0.34, 0.62, '#fef9c3', 0.98);
+        pushVBox(v.x, v.y, v.angle, hL - 0.02,  hw - 0.34, 0.48, hL + 0.07,  hw - 0.12, 0.62, '#fef9c3', 0.98);
+        pushVBox(v.x, v.y, v.angle, -hL - 0.07, -hw + 0.12, 0.48, -hL + 0.02, -hw + 0.34, 0.62, '#ff2a2a', 0.92);
+        pushVBox(v.x, v.y, v.angle, -hL - 0.07,  hw - 0.34, 0.48, -hL + 0.02,  hw - 0.12, 0.62, '#ff2a2a', 0.92);
+        // Side mirrors
+        pushVBox(v.x, v.y, v.angle, cabFront - 0.06, -hw - 0.16, 0.80, cabFront + 0.06, -hw + 0.02, 0.92, darkTrim);
+        pushVBox(v.x, v.y, v.angle, cabFront - 0.06,  hw - 0.02, 0.80, cabFront + 0.06,  hw + 0.16, 0.92, darkTrim);
+        // 4 Round 8-sided spinning & steering wheels
+        const steer = v.steerAngle || 0, spin = v.wheelRot || 0;
+        const wRad = v.kind === 'truck' ? 0.32 : 0.27;
+        pushWheel(v.x, v.y, v.angle,  hL - 0.46, -hw - 0.02, steer, spin, wRad, 0.22);
+        pushWheel(v.x, v.y, v.angle,  hL - 0.46,  hw + 0.02, steer, spin, wRad, 0.22);
+        pushWheel(v.x, v.y, v.angle, -hL + 0.46, -hw - 0.02, 0,     spin, wRad, 0.22);
+        pushWheel(v.x, v.y, v.angle, -hL + 0.46,  hw + 0.02, 0,     spin, wRad, 0.22);
+        // Independently animated cubic-eased hinged doors with window frames & chrome handles
         const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
         for (const dr of v.doors) {
+          const t = Math.max(0, Math.min(1, dr.openAmt));
+          const eased = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
           const hx = v.x + dr.hx * ca - dr.hy * sa;
           const hy = v.y + dr.hx * sa + dr.hy * ca;
-          const dAng = v.angle + dr.side * dr.openAmt * 1.38;
-          pushVBox(hx, hy, dAng, -0.68, -0.045, 0.26, 0.0, 0.045, 1.18, v.col);
-          pushVBox(hx, hy, dAng, -0.58, dr.side * 0.045, 0.72, -0.44, dr.side * 0.075, 0.78, '#cbd5e1');
+          const dAng = v.angle + dr.side * eased * 1.42;
+          pushVBox(hx, hy, dAng, -0.70, -0.048, 0.26, 0.0, 0.048, 0.78, v.col);
+          pushVBox(hx, hy, dAng, -0.66, -0.032, 0.78, -0.04, 0.032, 1.24, glass, 0.06);
+          pushVBox(hx, hy, dAng, -0.70, -0.046, 1.22, 0.0, 0.046, 1.28, darkTrim);
+          pushVBox(hx, hy, dAng, -0.58, dr.side * 0.048, 0.68, -0.42, dr.side * 0.082, 0.74, chrome);
         }
       }
       if (vv.length === 0) return;
@@ -4038,7 +4240,143 @@
       gl.drawArrays(gl.TRIANGLES, 0, vv.length / 11);
     };
 
-    return { ok: true, renderWorld, renderActors, renderWindows, renderDoors, renderWindowMagnifiers, renderBulletHoles, renderVehicles, hexToRGB };
+    let boundBuf = null, extraBuf = null, extraBufMap = null, extraBufCount = 0;
+    const renderBoundaryWall = (m) => {
+      if (lost || !m || !m.invisibleBoundary) return;
+      const N = m.grid.length, H = m.boundaryHeight || 42.0;
+      const bv = [];
+      const pushQ = (x0,y0,z0, x1,y1,z1, x2,y2,z2, x3,y3,z3, nx,ny,nz, col) => {
+        const rgb = hexToRGB(col);
+        for (const p of [[x0,y0,z0],[x1,y1,z1],[x2,y2,z2],[x0,y0,z0],[x2,y2,z2],[x3,y3,z3]]) {
+          bv.push(p[0],p[1],p[2], rgb[0],rgb[1],rgb[2], nx,ny,nz, 0.96, 1.0);
+        }
+      };
+      const addBeam = (x0,y0,z0, x1,y1,z1, th, col) => {
+        pushQ(x0,y0,z0, x1,y1,z0, x1,y1,z0+th, x0,y0,z0+th, 0,0,1, col);
+      };
+      const e0 = 1.0, e1 = N - 1.0;
+      // Glowing red horizontal laser/highlight bars every 6m up to 42m (10x taller!)
+      for (let z = 0.25; z <= H; z += (z < 1 ? 5.75 : 6.0)) {
+        const th = z < 1 ? 0.24 : (z >= H - 1 ? 0.38 : 0.16);
+        const col = (z < 1 || z >= H - 1) ? '#ff2a2a' : '#ef4444';
+        addBeam(e0,e0,z, e1,e0,z, th, col);
+        addBeam(e0,e1,z, e1,e1,z, th, col);
+        addBeam(e0,e0,z, e0,e1,z, th, col);
+        addBeam(e1,e0,z, e1,e1,z, th, col);
+      }
+      // Bright vertical red edge posts every 12m around the 42m perimeter
+      const addPost = (x, y, w, col) => {
+        const hw = w * 0.5;
+        pushQ(x-hw,y-hw,0, x+hw,y-hw,0, x+hw,y-hw,H, x-hw,y-hw,H, 0,-1,0, col);
+        pushQ(x+hw,y+hw,0, x-hw,y+hw,0, x-hw,y+hw,H, x+hw,y+hw,H, 0, 1,0, col);
+        pushQ(x-hw,y+hw,0, x-hw,y-hw,0, x-hw,y-hw,H, x-hw,y+hw,H, -1,0,0, col);
+        pushQ(x+hw,y-hw,0, x+hw,y+hw,0, x+hw,y+hw,H, x+hw,y-hw,H, 1, 0,0, col);
+      };
+      for (let i = e0; i <= e1; i += 12) {
+        const corner = (i === e0 || i + 12 > e1);
+        const pw = corner ? 0.48 : 0.16;
+        const pc = corner ? '#ff1e1e' : '#dc2626';
+        addPost(i, e0, pw, pc); addPost(i, e1, pw, pc);
+        addPost(e0, i, pw, pc); addPost(e1, i, pw, pc);
+      }
+      if (!boundBuf) boundBuf = gl.createBuffer();
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, boundBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bv), gl.DYNAMIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.uniform1f(loc.uClipActive, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, bv.length / 11);
+    };
+
+    const renderNeighborhoodExtras = (m) => {
+      if (lost || !m || !m.isNeighborhood) return;
+      if (extraBufMap !== m || !extraBuf) {
+        const ev = [];
+        const addBox = (x0,y0,z0, x1,y1,z1, col, shade=0.0) => {
+          const rgb = hexToRGB(col);
+          const q = (p0,p1,p2,p3,n,l) => {
+            for (const p of [p0,p1,p2,p0,p2,p3]) {
+              ev.push(p[0],p[1],p[2], rgb[0]*l,rgb[1]*l,rgb[2]*l, n[0],n[1],n[2], shade, 1.0);
+            }
+          };
+          q([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1],1.00);
+          if (z1 - z0 > 0.05) {
+            q([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0],0.84);
+            q([x1,y1,z0],[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[0, 1,0],0.76);
+            q([x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[-1,0,0],0.78);
+            q([x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],[1, 0,0],0.90);
+          }
+        };
+        // Dirt, mud, gravel, road & scorch ground patches
+        if (m.groundPatches) {
+          for (const gp of m.groundPatches) {
+            addBox(gp.x - gp.rx, gp.y - gp.ry, 0.0, gp.x + gp.rx, gp.y + gp.ry, gp.z || 0.015, gp.col);
+          }
+        }
+        // Tons of realistic 3D objects
+        if (m.richProps) {
+          for (const rp of m.richProps) {
+            const s = rp.s || 1.0, x = rp.x, y = rp.y;
+            if (rp.k === 'rock' || rp.k === 'boulder') {
+              const rs = rp.k === 'boulder' ? 0.85 * s : 0.42 * s;
+              addBox(x-rs, y-rs*0.8, 0, x+rs, y+rs*0.85, rs*0.85, rp.col);
+              addBox(x-rs*0.55, y-rs*0.45, rs*0.6, x+rs*0.65, y+rs*0.5, rs*1.18, rp.col);
+            } else if (rp.k === 'barrel') {
+              addBox(x-0.28*s, y-0.28*s, 0, x+0.28*s, y+0.28*s, 0.92*s, rp.col);
+            } else if (rp.k === 'crate' || rp.k === 'medcrate') {
+              addBox(x-0.46*s, y-0.46*s, 0, x+0.46*s, y+0.46*s, 0.72*s, rp.col);
+              if (rp.k === 'medcrate') addBox(x-0.16*s, y-0.48*s, 0.28*s, x+0.16*s, y+0.48*s, 0.44*s, '#ef4444');
+            } else if (rp.k === 'barrier') {
+              addBox(x-0.95*s, y-0.26*s, 0, x+0.95*s, y+0.26*s, 0.95*s, rp.col);
+            } else if (rp.k === 'sandbag') {
+              addBox(x-0.85*s, y-0.30*s, 0, x+0.85*s, y+0.30*s, 0.56*s, rp.col);
+              addBox(x-0.65*s, y-0.25*s, 0.52*s, x+0.65*s, y+0.25*s, 0.88*s, rp.col);
+            } else if (rp.k === 'wreck') {
+              addBox(x-1.25*s, y-0.62*s, 0.08, x+1.25*s, y+0.62*s, 0.72*s, rp.col);
+              addBox(x-0.55*s, y-0.54*s, 0.68*s, x+0.45*s, y+0.54*s, 1.18*s, '#18181b');
+            } else if (rp.k === 'stump') {
+              addBox(x-0.30*s, y-0.30*s, 0, x+0.30*s, y+0.30*s, 0.88*s, rp.col);
+              addBox(x-0.18*s, y-0.18*s, 0.85*s, x+0.18*s, y+0.18*s, 2.25*s, rp.col);
+            } else if (rp.k === 'pole') {
+              addBox(x-0.11, y-0.11, 0, x+0.11, y+0.11, 4.4*s, rp.col);
+              addBox(x-0.55, y-0.09, 4.2*s, x+0.55, y+0.09, 4.4*s, rp.col);
+            } else if (rp.k === 'cone') {
+              addBox(x-0.18, y-0.18, 0, x+0.18, y+0.18, 0.10, '#1f2937');
+              addBox(x-0.11, y-0.11, 0.08, x+0.11, y+0.11, 0.56, rp.col);
+            } else if (rp.k === 'tower') {
+              addBox(x-0.45*s, y-0.45*s, 0, x+0.45*s, y+0.45*s, 6.5*s, rp.col);
+              addBox(x-0.12, y-0.12, 6.5*s, x+0.12, y+0.12, 10.5*s, '#ef4444', 0.85);
+            } else if (rp.k === 'radar') {
+              addBox(x-0.55*s, y-0.55*s, 0, x+0.55*s, y+0.55*s, 2.8*s, '#475569');
+              addBox(x-1.2*s, y-0.25*s, 2.8*s, x+1.2*s, y+0.25*s, 4.4*s, rp.col);
+            } else {
+              addBox(x-0.48*s, y-0.42*s, 0, x+0.48*s, y+0.42*s, 0.36*s, rp.col);
+            }
+          }
+        }
+        if (!extraBuf) extraBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, extraBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ev), gl.STATIC_DRAW);
+        extraBufMap = m;
+        extraBufCount = ev.length / 11;
+      }
+      if (extraBufCount === 0) return;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, extraBuf);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.uniform1f(loc.uClipActive, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, extraBufCount);
+    };
+
+    return { ok: true, renderWorld, renderActors, renderWindows, renderDoors, renderWindowMagnifiers, renderBulletHoles, renderVehicles, renderBoundaryWall, renderNeighborhoodExtras, hexToRGB };
   })();
 
   // --- Procedural Textures (Walls + Real TOP-OF-OBJECT Surfaces!) ---
@@ -6097,19 +6435,76 @@
       }
     }
     window._nearbyVehDoor = _nvd;
+    // Real Computer-Lead / Phone-Assist workload split for Prototype 01 vehicles & collisions
+    const _pg = (map && map.isNeighborhood && typeof getProtoGateStatus === 'function') ? getProtoGateStatus() : { ready: false, isLead: true };
+    const _runHeavyWorldSim = (!_pg.ready || _pg.isLead);
+    // Roll & coast all physical vehicles (heavy O(N^2) car-to-car collisions run on LEAD COMPUTER only)
+    if (vehicles && vehicles.length > 0) {
+      const _maxB = (map && map.grid) ? map.grid.length - 1.6 : 200.4;
+      for (const cv of vehicles) {
+        if (cv.steerAngle === undefined) cv.steerAngle = 0;
+        if (cv.wheelRot === undefined) cv.wheelRot = 0;
+        if (player.inVehicle !== cv || player.vehSeat !== 0) {
+          cv.speed *= Math.max(0, 1 - 3.8 * dt);
+          cv.steerAngle *= Math.max(0, 1 - 6.0 * dt);
+          if (Math.abs(cv.speed) > 0.05) {
+            const cnx = cv.x + Math.cos(cv.angle) * cv.speed * dt;
+            const cny = cv.y + Math.sin(cv.angle) * cv.speed * dt;
+            if (cnx > 1.6 && cny > 1.6 && cnx < _maxB && cny < _maxB && heightAt(cnx, cny) <= 0.35 && !hitsSolidProp(cnx, cny, 0.25, 0.78)) {
+              cv.x = cnx; cv.y = cny;
+            } else cv.speed *= -0.32;
+          }
+        }
+        cv.wheelRot += cv.speed * dt * 3.4;
+      }
+      // Solid elastic vehicle-to-vehicle collisions (offloaded to Lead Computer when paired with Phone)
+      if (_runHeavyWorldSim) for (let i = 0; i < vehicles.length; i++) {
+        for (let j = i + 1; j < vehicles.length; j++) {
+          const a = vehicles[i], b = vehicles[j];
+          const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+          const minD = 2.05;
+          if (dist > 0.001 && dist < minD) {
+            const nx = dx / dist, ny = dy / dist, push = (minD - dist) * 0.5;
+            a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+            const avg = (a.speed - b.speed) * 0.45;
+            a.speed -= avg * 0.55; b.speed += avg * 0.55;
+            if (Math.abs(avg) > 1.4 && AudioFX.impact) AudioFX.impact();
+          }
+        }
+      }
+      if (_pg.ready && _pg.isLead && map && map.isNeighborhood) {
+        _protoSyncTimer += dt;
+        if (_protoSyncTimer >= 0.10) {
+          _protoSyncTimer = 0;
+          if (typeof sendNet === 'function') {
+            sendNet({
+              type: 'proto_world_sync',
+              lead: onlineState.myId,
+              vehs: vehicles.map(v => ({
+                id: v.id, x: +v.x.toFixed(2), y: +v.y.toFixed(2),
+                a: +v.angle.toFixed(3), s: +v.speed.toFixed(2),
+                st: +(v.steerAngle || 0).toFixed(2), wr: +(v.wheelRot || 0).toFixed(2),
+                occ: v.occupants, dr: v.doors.map(d => d.targetAmt)
+              }))
+            });
+          }
+        }
+      }
+    }
     if (player.inVehicle) {
       const v = player.inVehicle;
       if (player.vehSeat === 0) {
         const throttle = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
         const steer = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-        if (throttle !== 0) v.speed = Math.max(-5.2, Math.min(11.5, v.speed + throttle * 11.0 * dt));
-        else v.speed *= Math.max(0, 1 - 3.6 * dt);
-        if (Math.abs(v.speed) > 0.25) v.angle += steer * (v.speed >= 0 ? 1 : -1) * 1.95 * dt;
+        v.steerAngle = (v.steerAngle || 0) + (steer * 0.48 - (v.steerAngle || 0)) * Math.min(1, dt * 10);
+        if (throttle !== 0) v.speed = Math.max(-6.2, Math.min(14.5, v.speed + throttle * 13.5 * dt));
+        else v.speed *= Math.max(0, 1 - 3.2 * dt);
+        if (Math.abs(v.speed) > 0.22) v.angle += steer * (v.speed >= 0 ? 1 : -1) * 2.05 * dt;
         const nx = v.x + Math.cos(v.angle) * v.speed * dt;
         const ny = v.y + Math.sin(v.angle) * v.speed * dt;
-        const _maxB = (map && map.grid) ? map.grid.length - 1.4 : 62.6;
-        const _vBlocked = (nx < 1.4 || ny < 1.4 || nx > _maxB || ny > _maxB || heightAt(nx, ny) > 0.35 || hitsSolidProp(nx, ny, 0.25, 0.72));
-        if (!_vBlocked) { v.x = nx; v.y = ny; } else { v.speed *= -0.2; }
+        const _maxB = (map && map.grid) ? map.grid.length - 1.6 : 200.4;
+        const _vBlocked = (nx < 1.6 || ny < 1.6 || nx > _maxB || ny > _maxB || heightAt(nx, ny) > 0.35 || hitsSolidProp(nx, ny, 0.25, 0.78));
+        if (!_vBlocked) { v.x = nx; v.y = ny; } else { v.speed *= -0.28; }
       }
       const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
       const seatX = player.vehSeat < 2 ? 0.12 : -0.58;
@@ -6117,6 +6512,17 @@
       player.x = v.x + seatX * ca - seatY * sa;
       player.y = v.y + seatX * sa + seatY * ca;
       player.z = heightAt(v.x, v.y) + 0.18;
+    } else if (vehicles && vehicles.length > 0) {
+      // Physical player-vs-car push-out collision so players cannot walk through any car
+      for (const cv of vehicles) {
+        const dx = player.x - cv.x, dy = player.y - cv.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.001 && dist < 1.18) {
+          const push = 1.18 - dist;
+          player.x += (dx / dist) * push;
+          player.y += (dy / dist) * push;
+        }
+      }
     }
     nearbyLadder = (player.climbingLadder || player.mantling) ? null : findNearbyLadder();
     canMantleTarget = (player.climbingLadder || player.mantling) ? null : findMantleTarget();
@@ -6768,6 +7174,8 @@
       if (BZGL.renderWindowMagnifiers) BZGL.renderWindowMagnifiers(map, [player.x, player.y, eyeZ], [fx, fy, fz], [rx, ry, 0], [ux, uy, uz], focal, W, H, shakeX, shakeY, bobY);
       BZGL.renderActors(glActors, player.team || 'blue');
       if (BZGL.renderDoors) BZGL.renderDoors(map);
+      if (BZGL.renderNeighborhoodExtras && map && map.isNeighborhood) BZGL.renderNeighborhoodExtras(map);
+      if (BZGL.renderBoundaryWall && map && map.invisibleBoundary) BZGL.renderBoundaryWall(map);
       if (BZGL.renderVehicles && vehicles.length > 0) BZGL.renderVehicles(vehicles);
       if (BZGL.renderBulletHoles) {
         let allHoles = bulletHoles;
@@ -6801,7 +7209,9 @@
       // Transparent overlay canvas so the GPU-accelerated WebGL 3D world & 3D operators shine straight through!
       ctx.clearRect(0, 0, W, H);
       if (map && map.isNeighborhood) {
-        const _wantAsh = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? (TIER_LEVELS[perfStats.curTierIdx].ashCap || 60) : 60;
+        const _baseAsh = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? (TIER_LEVELS[perfStats.curTierIdx].ashCap || 60) : 60;
+        const _pgAsh = (typeof getProtoGateStatus === 'function') ? getProtoGateStatus() : { ready: false, localShare: 100 };
+        const _wantAsh = _pgAsh.ready ? Math.max(12, Math.round(_baseAsh * Math.max(0.35, _pgAsh.localShare / 100))) : _baseAsh;
         while (ashParticles.length > _wantAsh) ashParticles.pop();
         while (ashParticles.length < _wantAsh) {
           ashParticles.push({
@@ -8489,8 +8899,25 @@
     const ready = (local.protoUnlocked && computers >= 1 && total >= 2);
     const localShare = sumScore > 0 ? Math.round((local.score / sumScore) * 100) : 100;
     const modeLabel = computers >= 2 ? 'COMPUTER + COMPUTER (OPTIMAL)' : (ready ? 'COMPUTER + PHONE (CO-OP)' : 'WAITING FOR COMPUTER + PARTNER');
-    return { ready, computers, phones, total, local, localShare, modeLabel };
+    // Elect strongest passcode-verified COMPUTER as Lead Compute Node (handles heavy physics/world sync)
+    let leadId = local.protoUnlocked ? onlineState.myId : null;
+    let leadScore = local.protoUnlocked ? (local.score + (local.isComputer ? 1000 : 0)) : -1;
+    for (const [pid, c] of protoPeerCaps.entries()) {
+      if (!c || !c.protoUnlocked) continue;
+      const rank = (c.score || 40) + (c.isComputer ? 1000 : 0);
+      if (rank > leadScore) { leadScore = rank; leadId = pid; }
+    }
+    const isLead = (leadId === onlineState.myId);
+    // Compute proportional share: Computer always carries >= 65% when paired with a Phone
+    let effectiveShare = localShare;
+    if (ready && computers === 1 && phones >= 1) {
+      if (local.isComputer) effectiveShare = Math.max(68, Math.min(88, localShare));
+      else effectiveShare = Math.max(12, Math.min(32, localShare));
+    }
+    const roleLabel = isLead ? 'LEAD NODE (HEAVY SIM)' : 'ASSIST NODE (OFFLOADED)';
+    return { ready, computers, phones, total, local, localShare: effectiveShare, combinedScore: sumScore, modeLabel, leadId, isLead, roleLabel };
   }
+  let _protoSyncTimer = 0;
   function openProtoCountryFlow() {
     const saved = PROTOTYPE_COUNTRY_HOOKS.getSaved();
     if (saved) { openProtoJobScreen(); return; }
@@ -8572,7 +8999,7 @@
       title: 'MAIN GAME MODE',
       status: 'CO-OP PROTOTYPE',
       statusColor: '#22c55e',
-      summary: 'Giant war-torn city neighborhood (1–2 story homes, no skyscrapers) hit by bombs, bullets, ash & dust.',
+      summary: '10× bigger 202×202 war-torn city neighborhood (no skyscrapers) with 42m invisible red-highlighted boundary walls, dirt, rocks, wrecks & realistic props.',
       features: [
         'Lived-in bombed neighborhood: 1–2 story houses, garages, fenced backyards, alleys, driveways, corner shops, strip plaza, small park, sidewalks, crosswalks & bus stops',
         'Heavy battle damage: bomb craters in asphalt & yards, collapsed corners, blown-out roofs, brick rubble piles, scorch marks, pre-shot bullet clusters, shattered/boarded windows, downed streetlights & leaning fences',
@@ -8615,7 +9042,7 @@
         const gate = getProtoGateStatus();
         const tierName = (typeof TIER_LEVELS !== 'undefined' && TIER_LEVELS[perfStats.curTierIdx]) ? TIER_LEVELS[perfStats.curTierIdx].tier : 'MED';
         foot.style.cssText = 'margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:10px;color:#cbd5e1;';
-        foot.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;"><span>${savedCountry ? 'COUNTRY: ' + savedCountry.toUpperCase() : 'COUNTRY: NOT SAVED'}</span><span style="color:#38bdf8;">GRAPHICS: ${tierName}</span></div><div style="display:flex;justify-content:space-between;gap:8px;"><span>${gate.modeLabel} (${gate.total} VERIFIED)</span><span>YOUR SHARE: ${gate.localShare}%</span></div>`;
+        foot.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;"><span>${savedCountry ? 'COUNTRY: ' + savedCountry.toUpperCase() : 'COUNTRY: NOT SAVED'}</span><span style="color:#38bdf8;">GRAPHICS: ${tierName}</span></div><div style="display:flex;justify-content:space-between;gap:8px;"><span>${gate.modeLabel} • ${gate.roleLabel} (${gate.total} VERIFIED • PWR ${gate.combinedScore})</span><span>YOUR WORK: ${gate.localShare}%</span></div>`;
         card.appendChild(foot);
       }
       if (typeof p.launch === 'function') {
@@ -9189,6 +9616,29 @@
         }
       }
       if ($('proto-overlay') && !$('proto-overlay').classList.contains('hidden')) renderPrototypeList();
+      return;
+    }
+    if (msg.type === 'proto_world_sync') {
+      if (protoState.unlocked && map && map.isNeighborhood && Array.isArray(msg.vehs)) {
+        const _pgRx = getProtoGateStatus();
+        if (!_pgRx.isLead) {
+          for (const sv of msg.vehs) {
+            const v = vehicles.find(x => x.id === sv.id);
+            if (!v || (player.inVehicle === v && player.vehSeat === 0)) continue;
+            v.x += (sv.x - v.x) * 0.45;
+            v.y += (sv.y - v.y) * 0.45;
+            v.angle = sv.a; v.speed = sv.s;
+            v.steerAngle = sv.st; v.wheelRot = sv.wr;
+            if (Array.isArray(sv.occ)) v.occupants = sv.occ;
+            if (Array.isArray(sv.dr)) {
+              for (let di = 0; di < v.doors.length && di < sv.dr.length; di++) {
+                v.doors[di].targetAmt = sv.dr[di];
+                v.doors[di].open = sv.dr[di] > 0.5;
+              }
+            }
+          }
+        }
+      }
       return;
     }
     if (msg.type === 'proto_start') {
