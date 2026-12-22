@@ -33,10 +33,10 @@
   #jugg-vignette { position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 90px rgba(245,158,11,0.35); opacity: 0; transition: opacity 0.3s ease; }
   #scope-overlay { position: absolute; inset: 0; z-index: 10; pointer-events: none; display: none; background: radial-gradient(circle at center, transparent 34%, rgba(0,0,0,0.96) 36%, #000 100%); }
   #scope-overlay.active { display: block; }
-  #scope-overlay::before, #scope-overlay::after { content: ""; position: absolute; background: rgba(15,23,42,0.92); }
-  #scope-overlay::before { left: 0; right: 0; top: 50%; height: 2px; transform: translateY(-50%); }
-  #scope-overlay::after { top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); }
-  .scope-dot { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: #ef4444; transform: translate(-50%,-50%); box-shadow: 0 0 8px #ef4444; }
+  #scope-overlay::before, #scope-overlay::after { content: ""; position: absolute; background: rgba(15,23,42,0.58); display: block; }
+  #scope-overlay::before { left: 18%; right: 18%; top: 50%; height: 1px; transform: translateY(-50%); }
+  #scope-overlay::after { top: 14%; bottom: 14%; left: 50%; width: 1px; transform: translateX(-50%); }
+  .scope-dot { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: #ff2a2a; transform: translate(-50%,-50%); box-shadow: 0 0 10px #ff2a2a, 0 0 2px #ffffff; }
 
   #crosshair { position: absolute; top: 50%; left: 50%; z-index: 12; transform: translate(-50%,-50%); pointer-events: none; width: 42px; height: 42px; transition: opacity 0.1s; }
   .ch-line { position: absolute; background: rgba(255,255,255,0.92); box-shadow: 0 0 3px rgba(0,0,0,0.9); transition: transform 0.06s ease-out; }
@@ -909,6 +909,49 @@
       const t = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
       osc.type = 'triangle'; osc.frequency.setValueAtTime(920, t); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
       osc.connect(g).connect(this.ctx.destination); osc.start(t); osc.stop(t + 0.035);
+    },
+    glassBreak() {
+      if (this.muted || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      // High-frequency crisp shatter noise burst
+      const sr = this.ctx.sampleRate, len = Math.floor(sr * 0.24);
+      const buf = this.ctx.createBuffer(1, len, sr), data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.055));
+      const ns = this.ctx.createBufferSource(); ns.buffer = buf;
+      const hp = this.ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.setValueAtTime(4200, t); hp.Q.setValueAtTime(1.4, t);
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      ns.connect(hp).connect(g).connect(this.out()); ns.start(t); ns.stop(t + 0.25);
+      // Sparkling falling glass shards (tiny pitched tings)
+      [2850, 3920, 5140, 6200, 3380].forEach((f, i) => {
+        const dt = i * 0.022 + Math.random() * 0.018;
+        const osc = this.ctx.createOscillator(), og = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f + Math.random() * 450, t + dt);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + dt + 0.09);
+        og.gain.setValueAtTime(0.048, t + dt);
+        og.gain.exponentialRampToValueAtTime(0.0008, t + dt + 0.10);
+        osc.connect(og).connect(this.out()); osc.start(t + dt); osc.stop(t + dt + 0.11);
+      });
+    },
+    doorToggle(opening) {
+      if (this.muted || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      // Latch click
+      const click = this.ctx.createOscillator(), cg = this.ctx.createGain();
+      click.type = 'square'; click.frequency.setValueAtTime(opening ? 640 : 420, t);
+      click.frequency.exponentialRampToValueAtTime(opening ? 320 : 190, t + 0.045);
+      cg.gain.setValueAtTime(0.06, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      click.connect(cg).connect(this.out()); click.start(t); click.stop(t + 0.055);
+      // Subtle hinge creak / heavy wooden swing thud
+      const osc = this.ctx.createOscillator(), og = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(opening ? 140 : 115, t + 0.03);
+      osc.frequency.exponentialRampToValueAtTime(opening ? 210 : 75, t + 0.22);
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(420, t + 0.03);
+      og.gain.setValueAtTime(0.001, t + 0.02);
+      og.gain.linearRampToValueAtTime(0.032, t + 0.08);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      osc.connect(lp).connect(og).connect(this.out()); osc.start(t + 0.02); osc.stop(t + 0.26);
     }
   };
 
@@ -946,7 +989,17 @@
     const rect = (r, c, rh, rw, v, elev) => {
       for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) setCell(i, j, v, elev);
     };
+    const houseDoors = [];
+    const winStyleGrid = Array.from({ length: N }, () => Array(N).fill(null));
+    const WIN_STYLES = type === 'dust'
+      ? ['white-grid', 'plain', 'sandstone-slat']
+      : type === 'yard'
+      ? ['industrial-2x2', 'plain', 'hazard-grille']
+      : ['dark-steel', 'plain', 'reinforced-tactical'];
+    let houseCounter = 0;
     const buildHouse = (r, c, rh, rw, wallType, wallH, doors = []) => {
+      const hStyle = WIN_STYLES[(houseCounter++) % WIN_STYLES.length];
+      for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) if (i >= 0 && j >= 0 && i < N && j < N) winStyleGrid[i][j] = hStyle;
       for (let i = r; i < r + rh; i++) for (let j = c; j < c + rw; j++) if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { roofs[i][j] = true; roofH[i][j] = wallH; }
       rect(r + 1, c + 1, rh - 2, rw - 2, 0, 0);
       for (let j = c; j < c + rw; j++) {
@@ -958,6 +1011,35 @@
         setCell(i, c + rw - 1, (i > r + 1 && i < r + rh - 2 && (i - r) % 3 === 0) ? 5 : wallType, wallH);
       }
       for (const [dr, dc] of doors) setCell(dr, dc, 0, 0);
+      // Group consecutive doorway cells along a house wall into clean hinged doors!
+      if (doors.length > 0) {
+        const used = new Set();
+        for (let di = 0; di < doors.length; di++) {
+          if (used.has(di)) continue;
+          const [dr, dc] = doors[di];
+          const isHoriz = (dr === r || dr === r + rh - 1);
+          const group = [[dr, dc]];
+          used.add(di);
+          for (let dj = di + 1; dj < doors.length; dj++) {
+            if (used.has(dj)) continue;
+            const [er, ec] = doors[dj];
+            const eHoriz = (er === r || er === r + rh - 1);
+            if (isHoriz && eHoriz && er === dr && group.some(([gr, gc]) => Math.abs(gc - ec) === 1)) {
+              group.push([er, ec]); used.add(dj);
+            } else if (!isHoriz && !eHoriz && ec === dc && group.some(([gr, gc]) => Math.abs(gr - er) === 1)) {
+              group.push([er, ec]); used.add(dj);
+            }
+          }
+          // Pick 1 doorway cell for a crisp human-sized hinged door on every house entrance
+          const minR = Math.min(...group.map(p => p[0])), maxR = Math.max(...group.map(p => p[0]));
+          const minC = Math.min(...group.map(p => p[1])), maxC = Math.max(...group.map(p => p[1]));
+          const span = isHoriz ? (maxC - minC + 1) : (maxR - minR + 1);
+          if (span <= 3) {
+            const side = isHoriz ? (dr === r ? 'n' : 's') : (dc === c ? 'w' : 'e');
+            houseDoors.push({ minR, maxR, minC, maxC, isHoriz, side, wallH, open: false, openAmt: 0, targetAmt: 0, span });
+          }
+        }
+      }
     };
     // Build climbable staircase ascending toward a tower/crane deck!
     const buildStairs = (r, c, dr, dc, steps, startH, stepH, mat = 3) => {
@@ -1004,7 +1086,7 @@
         skyTop: '#1d3557', skyBot: '#e0a96d',
         floorTop: '#96764f', floorBot: '#4a3b26',
         ceilTop: '#2b241d', ceilBot: '#403428',
-        fogColor: [178, 138, 92], palette: 'dust', grid: g, heights: h, roofs, roofH,
+        fogColor: [178, 138, 92], palette: 'dust', grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
         blueBase: { x: 7.5, y: 33.5 }, redBase: { x: 32.5, y: 6.5 },
         spawnsBlue: [[7.5,33.5],[9.5,33.5],[5.5,33.5],[12.5,35.5],[12.5,30.5]],
         spawnsRed: [[31,6],[34,6],[34,9],[27,5],[27,10]],
@@ -1050,7 +1132,7 @@
         skyTop: '#101824', skyBot: '#4c6278',
         floorTop: '#474c54', floorBot: '#21252b',
         ceilTop: '#1c2229', ceilBot: '#2c3540',
-        fogColor: [56, 68, 82], palette: 'yard', grid: g, heights: h, roofs, roofH,
+        fogColor: [56, 68, 82], palette: 'yard', grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
         blueBase: { x: 20.0, y: 33.5 }, redBase: { x: 20.0, y: 6.5 },
         spawnsBlue: [[19.5,33.5],[22.5,33.5],[17.5,33.5],[12.5,35.5],[28.5,35.5]],
         spawnsRed: [[17,6],[22,6],[19,8],[12,4],[28,4]],
@@ -1113,7 +1195,7 @@
         skyTop: '#0d1016', skyBot: '#29323d',
         floorTop: '#54514b', floorBot: '#262421',
         ceilTop: '#1b1d21', ceilBot: '#2a2d33',
-        fogColor: [30, 34, 40], palette: 'killhouse', grid: g, heights: h, roofs, roofH,
+        fogColor: [30, 34, 40], palette: 'killhouse', grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
         blueBase: { x: 6.5, y: 33.5 }, redBase: { x: 33.5, y: 6.5 },
         spawnsBlue: [[6.5,33.5],[9.5,33.5],[5.5,30.5],[12.5,35.5],[12.5,28.5]],
         spawnsRed: [[33,6],[30,6],[34,9],[27,5],[27,12]],
@@ -1129,10 +1211,20 @@
     const h = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
     const roofs = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(false));
     const roofH = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
+    const houseDoors = [];
+    const winStyleGrid = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(null));
+    const WIN_STYLES = key === 'snow'
+      ? ['white-grid', 'plain', 'cabin-cross']
+      : key === 'jungle'
+      ? ['dark-steel', 'plain', 'ruin-arch']
+      : ['neon', 'plain', 'neon-visor'];
+    let houseCounter = 0;
     const setCell = (x, y, t, elev) => { if (x>=0&&x<MAP_SIZE&&y>=0&&y<MAP_SIZE) { g[y][x]=t; h[y][x]=elev; } };
     const rect = (x, y, w, hh, t, elev) => { for(let r=y;r<y+hh;r++) for(let c=x;c<x+w;c++) setCell(c,r,t,elev); };
     const buildHouse = (x0, y0, w, hh, wallT, rH, doors) => {
+      const hStyle = WIN_STYLES[(houseCounter++) % WIN_STYLES.length];
       for (let y=y0;y<y0+hh;y++) for (let x=x0;x<x0+w;x++) {
+        if (y>=0&&y<MAP_SIZE&&x>=0&&x<MAP_SIZE) winStyleGrid[y][x] = hStyle;
         const edge = x===x0 || x===x0+w-1 || y===y0 || y===y0+hh-1;
         if (edge) {
           const isDoor = doors.some(([dx,dy]) => dx===x && dy===y);
@@ -1140,6 +1232,29 @@
           else { const win = (x+y)%3===1 && !((x===x0||x===x0+w-1)&&(y===y0||y===y0+hh-1)); g[y][x]=win?5:wallT; h[y][x]=rH; }
         } else { g[y][x]=0; h[y][x]=0; }
         roofs[y][x]=true; roofH[y][x]=rH;
+      }
+      if (doors && doors.length > 0) {
+        const used = new Set();
+        for (let di = 0; di < doors.length; di++) {
+          if (used.has(di)) continue;
+          const [dx0, dy0] = doors[di];
+          const isHoriz = (dy0 === y0 || dy0 === y0 + hh - 1);
+          const group = [[dx0, dy0]]; used.add(di);
+          for (let dj = di + 1; dj < doors.length; dj++) {
+            if (used.has(dj)) continue;
+            const [ex, ey] = doors[dj];
+            const eHoriz = (ey === y0 || ey === y0 + hh - 1);
+            if (isHoriz && eHoriz && ey === dy0 && group.some(([gx]) => Math.abs(gx - ex) === 1)) { group.push([ex, ey]); used.add(dj); }
+            else if (!isHoriz && !eHoriz && ex === dx0 && group.some(([, gy]) => Math.abs(gy - ey) === 1)) { group.push([ex, ey]); used.add(dj); }
+          }
+          const minC = Math.min(...group.map(p => p[0])), maxC = Math.max(...group.map(p => p[0]));
+          const minR = Math.min(...group.map(p => p[1])), maxR = Math.max(...group.map(p => p[1]));
+          const span = isHoriz ? (maxC - minC + 1) : (maxR - minR + 1);
+          if (span <= 3) {
+            const side = isHoriz ? (dy0 === y0 ? 'n' : 's') : (dx0 === x0 ? 'w' : 'e');
+            houseDoors.push({ minR, maxR, minC, maxC, isHoriz, side, wallH: rH, open: false, openAmt: 0, targetAmt: 0, span });
+          }
+        }
       }
     };
     const buildStairs = (x, y, dx, dy, steps, startH, stepH, t = 7) => {
@@ -1166,7 +1281,7 @@
         skyTop: '#0e1f33', skyBot: '#94b8d4',
         floorTop: '#cbd5e1', floorBot: '#64748b',
         ceilTop: '#1e293b', ceilBot: '#334155',
-        fogColor: [164, 192, 214], palette: 'snow', grid: g, heights: h, roofs, roofH,
+        fogColor: [164, 192, 214], palette: 'snow', grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
         blueBase: { x: 8.5, y: 31.5 }, redBase: { x: 31.5, y: 8.5 },
         spawnsBlue: [[8.5,31.5],[11.5,32.5],[6.5,29.5],[14.5,34.5],[15.5,29.5]],
         spawnsRed: [[31.5,8.5],[28.5,7.5],[33.5,10.5],[25.5,5.5],[24.5,10.5]],
@@ -1193,7 +1308,7 @@
         skyTop: '#0d261d', skyBot: '#4d7c5f',
         floorTop: '#4a5a3a', floorBot: '#212b1a',
         ceilTop: '#1b2618', ceilBot: '#2b3a26',
-        fogColor: [74, 108, 82], palette: 'jungle', grid: g, heights: h, roofs, roofH,
+        fogColor: [74, 108, 82], palette: 'jungle', grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
         blueBase: { x: 8.0, y: 32.0 }, redBase: { x: 32.0, y: 8.0 },
         spawnsBlue: [[8.0,32.0],[11.5,33.5],[6.0,29.5],[14.0,35.0],[14.5,29.0]],
         spawnsRed: [[32.0,8.0],[28.5,6.5],[34.0,10.5],[26.0,5.0],[25.5,11.0]],
@@ -1217,7 +1332,7 @@
         skyTop: '#0b061d', skyBot: '#311b5e',
         floorTop: '#1e1b2e', floorBot: '#090912',
         ceilTop: '#120e24', ceilBot: '#21183d',
-        fogColor: [42, 26, 78], palette: 'neon', grid: g, heights: h, roofs, roofH,
+        fogColor: [42, 26, 78], palette: 'neon', grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
         blueBase: { x: 20.0, y: 32.5 }, redBase: { x: 20.0, y: 7.5 },
         spawnsBlue: [[20.0,32.5],[17.0,33.5],[23.0,33.5],[12.0,35.0],[28.0,35.0]],
         spawnsRed: [[20.0,7.5],[17.0,6.5],[23.0,6.5],[12.0,5.0],[28.0,5.0]],
@@ -1292,6 +1407,37 @@
     const ROOF_T = 0.20;
 
     const faces = [];
+    const breakableWindows = [];
+    // Compute exact bounding box for every house so magnifying-glass windows can completely ignore the inside of their building!
+    const houseBoxGrid = Array.from({ length: N }, () => Array(N).fill(null));
+    if (m.roofs) {
+      const seenH = Array.from({ length: N }, () => Array(N).fill(false));
+      for (let hr = 0; hr < N; hr++) {
+        for (let hc = 0; hc < N; hc++) {
+          if (seenH[hr][hc] || !m.roofs[hr][hc]) continue;
+          const q = [[hr, hc]]; seenH[hr][hc] = true;
+          let minR = hr, maxR = hr, minC = hc, maxC = hc, maxZ = (m.roofH && m.roofH[hr][hc]) || 2.0;
+          const comp = [];
+          while (q.length) {
+            const [cr, cc] = q.pop();
+            comp.push([cr, cc]);
+            if (cr < minR) minR = cr; if (cr > maxR) maxR = cr;
+            if (cc < minC) minC = cc; if (cc > maxC) maxC = cc;
+            const rz = (m.roofH && m.roofH[cr][cc]) || 2.0;
+            if (rz > maxZ) maxZ = rz;
+            for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+              const nr = cr + dr, nc = cc + dc;
+              if (nr >= 0 && nc >= 0 && nr < N && nc < N && !seenH[nr][nc] && m.roofs[nr][nc]) {
+                seenH[nr][nc] = true; q.push([nr, nc]);
+              }
+            }
+          }
+          // Pad box slightly (+0.15m) so outer wall edges, window frames, roof fascia & interior walls of THIS house are cleanly skipped
+          const box = { x0: minC - 0.15, y0: minR - 0.15, x1: maxC + 1.15, y1: maxR + 1.15, z0: -0.05, z1: maxZ + ROOF_T + 0.55 };
+          for (const [cr, cc] of comp) houseBoxGrid[cr][cc] = box;
+        }
+      }
+    }
     const ground = [];
     const pushQuad = (arr, pts, col, stroke, kind, cx, cy, cz, isWindow = false, norm = null) => {
       arr.push({ pts, col, stroke, kind, cx, cy, cz, isWindow, norm });
@@ -1359,6 +1505,155 @@
         const expN = h > nH + 0.01, expS = h > sH + 0.01, expW = h > wH + 0.01, expE = h > eH + 0.01;
         const isOuter = (r === 0 || c === 0 || r === N - 1 || c === N - 1);
         const tall = h >= 2.2 && !isOuter;
+
+        // --- THIN DOUBLE-BRICK HOUSE WALLS (0.24m = ~2 bricks side-by-side!), solid filled-in walls & reveals, ONLY see-through windows! ---
+        const isHouseWall = !isOuter && m.roofs && m.roofs[r] && m.roofs[r][c] &&
+          (cell === 1 || cell === 2 || cell === 3 || cell === 5) && h >= 1.2 && h <= 2.6;
+        if (isHouseWall) {
+          const WALL_T = 0.24; // Two standard bricks side-by-side (~24cm)
+          const halfT = WALL_T * 0.5;
+          const solidW = (rr, cc) => {
+            if (rr < 0 || cc < 0 || rr >= N || cc >= N) return false;
+            return m.heights[rr][cc] > 0.5;
+          };
+          const connW = solidW(r, c-1), connE = solidW(r, c+1);
+          const connN = solidW(r-1, c), connS = solidW(r+1, c);
+          const openN = nH <= 0.15, openS = sH <= 0.15, openW = wH <= 0.15, openE = eH <= 0.15;
+          const isHorizWall = (connW || connE) && !(connN || connS);
+          const isVertWall = (connN || connS) && !(connW || connE);
+          const wallBaseCol = shadeHex(base, 0.94);
+
+          if (isHorizWall || isVertWall) {
+            const canSeeThrough = isHorizWall ? (openN && openS) : (openW && openE);
+            const isValidWin = (cell === 5 && canSeeThrough && h > 0.95);
+            const x0 = isHorizWall ? c : (c + 0.5 - halfT);
+            const x1 = isHorizWall ? (c + 1) : (c + 0.5 + halfT);
+            const y0 = isHorizWall ? (r + 0.5 - halfT) : r;
+            const y1 = isHorizWall ? (r + 0.5 + halfT) : (r + 1);
+            // Helper to push a solid 6-face double-brick box along the wall axis
+            const wSeg = (u0, u1, zz0, zz1, colHex = wallBaseCol) => {
+              if (isHorizWall) addBox(c + u0, y0, zz0, c + u1, y1, zz1, colHex, 'wall', 1.02, 0.86);
+              else addBox(x0, r + u0, zz0, x1, r + u1, zz1, colHex, 'wall', 1.02, 0.86);
+            };
+            if (!isValidWin) {
+              // Solid filled-in double-brick wall (no fake/blind window!)
+              wSeg(0, 1, 0, h, wallBaseCol);
+            } else {
+              // Real punched-through double-brick window opening with all 4 SOLID filled-in interior reveals!
+              const wz0 = h * 0.28, wz1 = h * 0.78;
+              const uL = 0.20, uR = 0.80;
+              wSeg(0, 1, 0, wz0, wallBaseCol);     // solid bottom wall below sill
+              wSeg(0, 1, wz1, h, wallBaseCol);     // solid top wall above lintel
+              wSeg(0, uL, wz0, wz1, wallBaseCol);  // solid left jamb pillar (filled inside & out!)
+              wSeg(uR, 1, wz0, wz1, wallBaseCol);  // solid right jamb pillar (filled inside & out!)
+
+              // Consistent per-house window style matching both inside & outside of the thin wall
+              const houseStyle = (m.winStyleGrid && m.winStyleGrid[r] && m.winStyleGrid[r][c]) || (m.palette === 'yard' ? 'hazard-grille' : m.palette === 'killhouse' ? 'dark-steel' : m.palette === 'jungle' ? 'dark-steel' : isNeon ? 'neon' : 'white-grid');
+              const wStyle = houseStyle;
+              const frameCol = wStyle === 'white-grid' ? '#f1f5f9'
+                : wStyle === 'dark-steel' ? '#1e293b'
+                : wStyle === 'neon' ? '#0891b2'
+                : wStyle === 'neon-visor' ? '#be185d'
+                : wStyle === 'sandstone-slat' ? '#7c5636'
+                : wStyle === 'hazard-grille' ? '#334155'
+                : wStyle === 'reinforced-tactical' ? '#111827'
+                : wStyle === 'cabin-cross' ? '#6b4423'
+                : wStyle === 'ruin-arch' ? '#4a5240'
+                : wStyle === 'plain' ? (isNeon ? '#334155' : (m.palette === 'snow' ? '#e2e8f0' : '#475569'))
+                : '#374151';
+              const barT = wStyle === 'white-grid' ? 0.022 : 0.019;
+              const fOff = halfT + 0.018;
+              const wfBox = (uu0, uu1, zz0, zz1, colHex) => {
+                if (isHorizWall) addBox(c + uu0, r + 0.5 - fOff, zz0, c + uu1, r + 0.5 + fOff, zz1, colHex, 'winFrame', 1.08, 0.88);
+                else addBox(c + 0.5 - fOff, r + uu0, zz0, c + 0.5 + fOff, r + uu1, zz1, colHex, 'winFrame', 1.08, 0.88);
+              };
+              // Outer window casing frame wrapping the full double-brick reveal
+              wfBox(uL - 0.025, uR + 0.025, wz1 - 0.03, wz1 + 0.03, frameCol);
+              wfBox(uL - 0.025, uR + 0.025, wz0 - 0.03, wz0 + 0.03, frameCol);
+              wfBox(uL - 0.025, uL + 0.022, wz0, wz1, frameCol);
+              wfBox(uR - 0.022, uR + 0.025, wz0, wz1, frameCol);
+              // Protruding window sill & top lintel hood
+              const sCol = wStyle === 'white-grid' ? '#e2e8f0' : shadeHex(base, trimTone * 1.05);
+              if (isHorizWall) {
+                addBox(c + uL - 0.05, r + 0.5 - halfT - 0.05, wz0 - 0.08, c + uR + 0.05, r + 0.5 + halfT + 0.05, wz0 - 0.01, sCol, 'winFrame', 1.12, 0.85);
+                addBox(c + uL - 0.05, r + 0.5 - halfT - 0.05, wz1 + 0.02, c + uR + 0.05, r + 0.5 + halfT + 0.05, wz1 + 0.09, sCol, 'winFrame', 1.12, 0.85);
+              } else {
+                addBox(c + 0.5 - halfT - 0.05, r + uL - 0.05, wz0 - 0.08, c + 0.5 + halfT + 0.05, r + uR + 0.05, wz0 - 0.01, sCol, 'winFrame', 1.12, 0.85);
+                addBox(c + 0.5 - halfT - 0.05, r + uL - 0.05, wz1 + 0.02, c + 0.5 + halfT + 0.05, r + uR + 0.05, wz1 + 0.09, sCol, 'winFrame', 1.12, 0.85);
+              }
+              if (wStyle === 'white-grid') {
+                const zMid = (wz0 + wz1) * 0.5;
+                wfBox(uL, uR, zMid - 0.022, zMid + 0.022, '#ffffff');
+                wfBox(0.40 - barT*0.5, 0.40 + barT*0.5, wz0 + 0.02, wz1 - 0.02, '#f8fafc');
+                wfBox(0.60 - barT*0.5, 0.60 + barT*0.5, wz0 + 0.02, wz1 - 0.02, '#f8fafc');
+                wfBox(0.47, 0.53, zMid - 0.016, zMid + 0.026, '#e2e8f0');
+              } else if (wStyle === 'industrial-2x2') {
+                const zMid = (wz0 + wz1) * 0.5;
+                wfBox(uL, uR, zMid - barT*0.65, zMid + barT*0.65, frameCol);
+                wfBox(0.50 - barT*0.65, 0.50 + barT*0.65, wz0 + 0.02, wz1 - 0.02, frameCol);
+              } else if (wStyle === 'dark-steel') {
+                wfBox(0.50 - barT*0.55, 0.50 + barT*0.55, wz0 + 0.02, wz1 - 0.02, frameCol);
+              } else if (wStyle === 'sandstone-slat') {
+                // Desert wooden louver sun-slats near top + warm bronze center bar
+                wfBox(uL, uR, wz1 - 0.14, wz1 - 0.10, '#8c6239');
+                wfBox(uL, uR, wz1 - 0.25, wz1 - 0.21, '#8c6239');
+                wfBox(0.50 - barT*0.5, 0.50 + barT*0.5, wz0 + 0.02, wz1 - 0.22, '#6b4728');
+              } else if (wStyle === 'hazard-grille') {
+                // Industrial security bars + yellow hazard corner plates
+                wfBox(uL, uR, wz0 + (wz1-wz0)*0.33 - 0.012, wz0 + (wz1-wz0)*0.33 + 0.012, '#475569');
+                wfBox(uL, uR, wz0 + (wz1-wz0)*0.67 - 0.012, wz0 + (wz1-wz0)*0.67 + 0.012, '#475569');
+                wfBox(uL - 0.01, uL + 0.06, wz0 - 0.02, wz0 + 0.06, '#eab308');
+                wfBox(uR - 0.06, uR + 0.01, wz1 - 0.06, wz1 + 0.02, '#eab308');
+              } else if (wStyle === 'reinforced-tactical') {
+                // Twin armored vertical mullions + top tactical visor bar
+                wfBox(0.36 - barT*0.65, 0.36 + barT*0.65, wz0 + 0.02, wz1 - 0.02, '#1f2937');
+                wfBox(0.64 - barT*0.65, 0.64 + barT*0.65, wz0 + 0.02, wz1 - 0.02, '#1f2937');
+                wfBox(uL, uR, wz1 - 0.16, wz1 - 0.11, '#334155');
+              } else if (wStyle === 'cabin-cross') {
+                // Warm alpine timber 2x2 cross muntins
+                const zMid = (wz0 + wz1) * 0.5;
+                wfBox(uL, uR, zMid - barT*0.68, zMid + barT*0.68, '#7c4d25');
+                wfBox(0.50 - barT*0.68, 0.50 + barT*0.68, wz0 + 0.02, wz1 - 0.02, '#7c4d25');
+              } else if (wStyle === 'ruin-arch') {
+                // Weathered mossy-stone twin horizontal crossbars
+                wfBox(uL, uR, wz0 + (wz1-wz0)*0.34 - 0.016, wz0 + (wz1-wz0)*0.34 + 0.016, '#5c6652');
+                wfBox(uL, uR, wz0 + (wz1-wz0)*0.68 - 0.016, wz0 + (wz1-wz0)*0.68 + 0.016, '#5c6652');
+              } else if (wStyle === 'neon-visor') {
+                // Sleek cyber visor twin glowing cyan/magenta scan bars
+                wfBox(uL, uR, wz1 - 0.15, wz1 - 0.12, '#f43f5e');
+                wfBox(uL, uR, wz0 + 0.12, wz0 + 0.15, '#22d3ee');
+              }
+              // ('plain' intentionally has NO interior bars — pure crystal-clear pane inside the slim outer casing!)
+              // Single centered clear breakable glass pane inside the thin wall!
+              const glassCol = isNeon ? '#38bdf8' : (wStyle === 'white-grid' ? '#dbeafe' : (m.palette === 'snow' ? '#bae6fd' : (m.palette === 'dust' ? '#bfdbfe' : '#94a3b8')));
+              breakableWindows.push({
+                id: breakableWindows.length,
+                mx: c + 0.5, my: r + 0.5,
+                nx: isHorizWall ? 0 : 1, ny: isHorizWall ? 1 : 0,
+                dx: isHorizWall ? 1 : 0, dy: isHorizWall ? 0 : 1,
+                halfW: 0.28,
+                wz0: wz0 + 0.02, wz1: wz1 - 0.02,
+                col: glassCol, style: wStyle, isNeon, broken: false,
+                houseBox: (houseBoxGrid[r] && houseBoxGrid[r][c]) || { x0: c - 0.25, y0: r - 0.25, x1: c + 1.25, y1: r + 1.25, z0: -0.05, z1: h + 0.6 }
+              });
+            }
+            // Grounded subtle plinth trim on bottom of double-brick wall
+            const pCol = shadeHex(base, trimTone * 0.90);
+            if (isHorizWall) addBox(c, y0 - 0.02, 0, c + 1, y1 + 0.02, 0.22, pCol, 'trim', 1.0, 0.85);
+            else addBox(x0 - 0.02, r, 0, x1 + 0.02, r + 1, 0.22, pCol, 'trim', 1.0, 0.85);
+            continue;
+          } else {
+            // Corner/junction cell connecting perpendicular double-brick walls: clean L-shaped solid arms + corner post!
+            addBox(c + 0.5 - halfT, r + 0.5 - halfT, 0, c + 0.5 + halfT, r + 0.5 + halfT, h, wallBaseCol, 'wall', 1.04, 0.86);
+            if (connW) addBox(c, r + 0.5 - halfT, 0, c + 0.5, r + 0.5 + halfT, h, wallBaseCol, 'wall', 1.02, 0.86);
+            if (connE) addBox(c + 0.5, r + 0.5 - halfT, 0, c + 1, r + 0.5 + halfT, h, wallBaseCol, 'wall', 1.02, 0.86);
+            if (connN) addBox(c + 0.5 - halfT, r, 0, c + 0.5 + halfT, r + 0.5, h, wallBaseCol, 'wall', 1.02, 0.86);
+            if (connS) addBox(c + 0.5 - halfT, r + 0.5, 0, c + 0.5 + halfT, r + 1, h, wallBaseCol, 'wall', 1.02, 0.86);
+            // Smooth rounded corner column on outer corner of house
+            addCyl(c + 0.5, r + 0.5, 0.01, h + 0.03, halfT * 1.18, halfT * 1.12, shadeHex(base, trimTone), 'trim', 8);
+            continue;
+          }
+        }
 
         // Solid sunlit rooftop slab
         pushQuad(faces, [[c,r,h],[c+1,r,h],[c+1,r+1,h],[c,r+1,h]], shadeHex(base, 1.14), '', 'top', c+0.5, r+0.5, h);
@@ -1430,13 +1725,33 @@
         const addSide = (nbH, pts, shade, cx, cy, axis) => {
           if (h > nbH + 0.01) {
             const z0 = Math.max(0, nbH);
-            const q = pts.map(([px, py, isTop]) => [px, py, isTop ? h : z0]);
-            pushQuad(faces, q, shadeHex(base, shade), '', 'wall', cx, cy, (z0+h)*0.5);
-
             const nx = axis === 'w' ? -1 : axis === 'e' ? 1 : 0;
             const ny = axis === 'n' ? -1 : axis === 's' ? 1 : 0;
             const dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
             const mx = (pts[0][0] + pts[1][0]) * 0.5, my = (pts[0][1] + pts[1][1]) * 0.5;
+            const oppH = (axis === 'n' ? sH : axis === 's' ? nH : axis === 'w' ? eH : wH);
+            const hasWinCut = (cell === 5 && h - z0 > 0.95 && oppH <= 0.15);
+            if (!hasWinCut) {
+              const q = pts.map(([px, py, isTop]) => [px, py, isTop ? h : z0]);
+              pushQuad(faces, q, shadeHex(base, shade), '', 'wall', cx, cy, (z0+h)*0.5);
+            } else {
+              // Real see-through window cutout! Wall wraps cleanly around the empty glass opening (bottom, top, left, right)!
+              const cwz0 = z0 + (h - z0) * 0.28, cwz1 = z0 + (h - z0) * 0.78;
+              const chw = 0.30;
+              const wCol = shadeHex(base, shade);
+              const seg = (u0, u1, zz0, zz1) => {
+                pushQuad(faces, [
+                  [mx + dx*u0, my + dy*u0, zz0],
+                  [mx + dx*u1, my + dy*u1, zz0],
+                  [mx + dx*u1, my + dy*u1, zz1],
+                  [mx + dx*u0, my + dy*u0, zz1]
+                ], wCol, '', 'wall', mx + dx*(u0+u1)*0.5, my + dy*(u0+u1)*0.5, (zz0+zz1)*0.5, false, [nx, ny, 0]);
+              };
+              seg(-0.5, 0.5, z0, cwz0);      // bottom wall below window
+              seg(-0.5, 0.5, cwz1, h);       // top wall above window
+              seg(-0.5, -chw, cwz0, cwz1);   // left jamb pillar
+              seg(chw, 0.5, cwz0, cwz1);     // right jamb pillar
+            }
 
             // Grounded 3D foundation plinth skirt (seamless outward face + top cap, zero internal tile seams!)
             if (z0 <= 0.02 && h >= 1.2) {
@@ -1461,31 +1776,97 @@
               pushQuad(faces, [[bx0+(nx<0?-bO:0),by0+(ny<0?-bO:0),bz1],[bx1+(nx>0?bO:0),by0+(ny<0?-bO:0),bz1],[bx1+(nx>0?bO:0),by1+(ny>0?bO:0),bz1],[bx0+(nx<0?-bO:0),by1+(ny>0?bO:0),bz1]], shadeHex(bCol, 1.14), '', 'trim', cx+ox*0.5, cy+oy*0.5, bz1, false, [0,0,1]);
             }
 
-            // Real 3D framed sky-reflecting windows with protruding lintel awning & sill (ALL 6 maps!)
-            if (cell === 5 && h - z0 > 0.95) {
-              const wz0 = z0 + (h - z0) * 0.32, wz1 = z0 + (h - z0) * 0.76;
-              const ox = nx * 0.058, oy = ny * 0.058;
-              const wpts = [
-                [mx - dx*0.28 + ox, my - dy*0.28 + oy, wz0],
-                [mx + dx*0.28 + ox, my + dy*0.28 + oy, wz0],
-                [mx + dx*0.28 + ox, my + dy*0.28 + oy, wz1],
-                [mx - dx*0.28 + ox, my - dy*0.28 + oy, wz1]
-              ];
-              const wCol = isNeon ? '#0ea5e9'
-                : m.palette === 'snow' ? '#475569'
-                : m.palette === 'dust' ? '#52657a'
-                : m.palette === 'jungle' ? '#364d4a'
-                : '#334155';
-              pushQuad(faces, wpts, wCol, '', 'win', mx+ox, my+oy, (wz0+wz1)*0.5, isNeon, [nx, ny, 0]);
+            // Varied CLEAR, BREAKABLE 3D glass windows (white 3x2 grid w/ latch & blinds matching photo, dark-steel, industrial-2x2, neon!)
+            if (hasWinCut) {
+              const wz0 = z0 + (h - z0) * 0.28, wz1 = z0 + (h - z0) * 0.78;
+              const halfW = 0.30;
+              const ox = nx * 0.062, oy = ny * 0.062;
+              const houseStyle = (m.winStyleGrid && m.winStyleGrid[r] && m.winStyleGrid[r][c]) || (m.palette === 'yard' ? 'hazard-grille' : m.palette === 'killhouse' ? 'dark-steel' : m.palette === 'jungle' ? 'dark-steel' : isNeon ? 'neon' : 'white-grid');
+              const wStyle = houseStyle;
+              const frameCol = wStyle === 'white-grid' ? '#f1f5f9'
+                : wStyle === 'dark-steel' ? '#1e293b'
+                : wStyle === 'neon' ? '#0891b2'
+                : wStyle === 'neon-visor' ? '#be185d'
+                : wStyle === 'sandstone-slat' ? '#7c5636'
+                : wStyle === 'hazard-grille' ? '#334155'
+                : wStyle === 'reinforced-tactical' ? '#111827'
+                : wStyle === 'cabin-cross' ? '#6b4423'
+                : wStyle === 'ruin-arch' ? '#4a5240'
+                : wStyle === 'plain' ? (isNeon ? '#334155' : (m.palette === 'snow' ? '#e2e8f0' : '#475569'))
+                : '#374151';
+              const barT = wStyle === 'white-grid' ? 0.022 : 0.019;
+              const fO = 0.068;
+              const winBox = (u0, u1, zz0, zz1, outA, outB, colHex, kindTag = 'winFrame') => {
+                const xa = mx + dx * u0 + nx * outA, xb = mx + dx * u1 + nx * outB;
+                const ya = my + dy * u0 + ny * outA, yb = my + dy * u1 + ny * outB;
+                addBox(Math.min(xa, xb), Math.min(ya, yb), zz0, Math.max(xa, xb), Math.max(ya, yb), zz1, colHex, kindTag, 1.08, 0.85);
+              };
+              // Outer window casing frame (stays permanently intact when glass breaks!)
+              winBox(-halfW - 0.03, halfW + 0.03, wz1 - 0.03, wz1 + 0.03, 0.01, fO, frameCol); // top
+              winBox(-halfW - 0.03, halfW + 0.03, wz0 - 0.03, wz0 + 0.03, 0.01, fO, frameCol); // bottom
+              winBox(-halfW - 0.03, -halfW + 0.02, wz0, wz1, 0.01, fO, frameCol);              // left
+              winBox(halfW - 0.02, halfW + 0.03, wz0, wz1, 0.01, fO, frameCol);                // right
+
+              if (wStyle === 'white-grid') {
+                // Photo-inspired double-hung white grid: 3x2 muntins, thicker center meeting rail + tiny white sash latch!
+                const zMid = (wz0 + wz1) * 0.5;
+                winBox(-halfW, halfW, zMid - 0.024, zMid + 0.024, 0.018, fO + 0.008, '#ffffff'); // center meeting rail
+                winBox(-0.10, -0.10 + barT, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.006, '#f8fafc'); // left muntin
+                winBox(0.10 - barT, 0.10, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.006, '#f8fafc');   // right muntin
+                // Tiny white sash lock/latch hardware on center rail
+                winBox(-0.028, 0.028, zMid - 0.018, zMid + 0.028, fO + 0.002, fO + 0.028, '#e2e8f0');
+                winBox(-0.010, 0.026, zMid + 0.018, zMid + 0.032, fO + 0.010, fO + 0.038, '#ffffff');
+              } else if (wStyle === 'industrial-2x2') {
+                const zMid = (wz0 + wz1) * 0.5;
+                winBox(-halfW, halfW, zMid - barT * 0.7, zMid + barT * 0.7, 0.015, fO - 0.004, frameCol);
+                winBox(-barT * 0.7, barT * 0.7, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.004, frameCol);
+              } else if (wStyle === 'dark-steel') {
+                winBox(-barT * 0.6, barT * 0.6, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.004, frameCol);
+              } else if (wStyle === 'sandstone-slat') {
+                winBox(-halfW, halfW, wz1 - 0.14, wz1 - 0.10, 0.015, fO - 0.004, '#8c6239');
+                winBox(-halfW, halfW, wz1 - 0.25, wz1 - 0.21, 0.015, fO - 0.004, '#8c6239');
+                winBox(-barT * 0.5, barT * 0.5, wz0 + 0.02, wz1 - 0.22, 0.015, fO - 0.004, '#6b4728');
+              } else if (wStyle === 'hazard-grille') {
+                winBox(-halfW, halfW, wz0 + (wz1-wz0)*0.33 - 0.012, wz0 + (wz1-wz0)*0.33 + 0.012, 0.015, fO - 0.004, '#475569');
+                winBox(-halfW, halfW, wz0 + (wz1-wz0)*0.67 - 0.012, wz0 + (wz1-wz0)*0.67 + 0.012, 0.015, fO - 0.004, '#475569');
+                winBox(-halfW, -halfW + 0.06, wz0 - 0.02, wz0 + 0.06, 0.015, fO + 0.006, '#eab308');
+                winBox(halfW - 0.06, halfW, wz1 - 0.06, wz1 + 0.02, 0.015, fO + 0.006, '#eab308');
+              } else if (wStyle === 'reinforced-tactical') {
+                winBox(-0.14 - barT*0.5, -0.14 + barT*0.5, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.004, '#1f2937');
+                winBox(0.14 - barT*0.5, 0.14 + barT*0.5, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.004, '#1f2937');
+                winBox(-halfW, halfW, wz1 - 0.16, wz1 - 0.11, 0.015, fO - 0.004, '#334155');
+              } else if (wStyle === 'cabin-cross') {
+                const zMid = (wz0 + wz1) * 0.5;
+                winBox(-halfW, halfW, zMid - barT*0.68, zMid + barT*0.68, 0.015, fO - 0.004, '#7c4d25');
+                winBox(-barT*0.68, barT*0.68, wz0 + 0.02, wz1 - 0.02, 0.015, fO - 0.004, '#7c4d25');
+              } else if (wStyle === 'ruin-arch') {
+                winBox(-halfW, halfW, wz0 + (wz1-wz0)*0.34 - 0.016, wz0 + (wz1-wz0)*0.34 + 0.016, 0.015, fO - 0.004, '#5c6652');
+                winBox(-halfW, halfW, wz0 + (wz1-wz0)*0.68 - 0.016, wz0 + (wz1-wz0)*0.68 + 0.016, 0.015, fO - 0.004, '#5c6652');
+              } else if (wStyle === 'neon-visor') {
+                winBox(-halfW, halfW, wz1 - 0.15, wz1 - 0.12, 0.015, fO - 0.004, '#f43f5e');
+                winBox(-halfW, halfW, wz0 + 0.12, wz0 + 0.15, 0.015, fO - 0.004, '#22d3ee');
+              }
+
               // Protruding 3D top lintel hood & bottom window sill
-              const wSillCol = shadeHex(base, trimTone * 1.05);
-              const xA = mx - dx*0.33, xB = mx + dx*0.33;
-              const yA = my - dy*0.33, yB = my + dy*0.33;
-              const sO = 0.06, lO = 0.08;
-              addBox(Math.min(xA,xB)+(nx<0?-lO:0), Math.min(yA,yB)+(ny<0?-lO:0), wz1,
-                     Math.max(xA,xB)+(nx>0?lO:0),  Math.max(yA,yB)+(ny>0?lO:0),  wz1+0.12, wSillCol, 'trim', 1.15, 0.80);
-              addBox(Math.min(xA,xB)+(nx<0?-sO:0), Math.min(yA,yB)+(ny<0?-sO:0), wz0-0.09,
-                     Math.max(xA,xB)+(nx>0?sO:0),  Math.max(yA,yB)+(ny>0?sO:0),  wz0, wSillCol, 'trim', 1.12, 0.78);
+              const wSillCol = wStyle === 'white-grid' ? '#e2e8f0' : shadeHex(base, trimTone * 1.05);
+              winBox(-halfW - 0.05, halfW + 0.05, wz1 + 0.03, wz1 + 0.12, -0.02, 0.09, wSillCol);
+              winBox(-halfW - 0.05, halfW + 0.05, wz0 - 0.09, wz0 - 0.02, -0.02, 0.085, wSillCol);
+
+              // Register CLEAR BREAKABLE GLASS PANE (rendered dynamically in WebGL transparent pass!)
+              const glassCol = isNeon ? '#38bdf8'
+                : wStyle === 'white-grid' ? '#dbeafe'
+                : m.palette === 'snow' ? '#bae6fd'
+                : m.palette === 'dust' ? '#bfdbfe'
+                : '#94a3b8';
+              breakableWindows.push({
+                id: breakableWindows.length,
+                mx: mx + ox * 0.85, my: my + oy * 0.85,
+                nx, ny, dx, dy,
+                halfW: halfW - 0.018,
+                wz0: wz0 + 0.02, wz1: wz1 - 0.02,
+                col: glassCol, style: wStyle, isNeon, broken: false,
+                houseBox: (houseBoxGrid[r] && houseBoxGrid[r][c]) || { x0: c - 0.25, y0: r - 0.25, x1: c + 1.25, y1: r + 1.25, z0: -0.05, z1: h + 0.6 }
+              });
             }
           }
         };
@@ -1572,7 +1953,8 @@
       ladderCands.sort((a, b) => b.prio - a.prio || ((a.r * 11 + a.c * 17) % 23) - ((b.r * 11 + b.c * 17) % 23));
     }
     const ladders = [];
-    const solidProps = []; // Solid 3D colliders (trees, stumps, fallen logs, crane base, extra buildings)
+    const solidProps = []; // Solid 3D colliders (trees, stumps, fallen logs, crane, extra buildings)
+    const walkSurfaces = []; // Walkable elevated decks (crane base, catwalk, cab roof, jib boom, counterweights)
     for (const cand of ladderCands) {
       if (ladders.length >= lStyle.max) break;
       const wxC = cand.c + 0.5, wyC = cand.r + 0.5;
@@ -1763,8 +2145,20 @@
 
       // 1) Heavy concrete ballast base pad with caution striping & steel anchor collars
       addBox(craneX - 2.1, craneY - 2.1, 0.0, craneX + 2.1, craneY + 2.1, 0.45, cConc, 'trim', 1.12, 0.85);
-      solidProps.push({ t: 'box', x0: craneX-1.35, y0: craneY-1.35, x1: craneX+1.35, y1: craneY+1.35, z0: 0, z1: 1.0 });
-      solidProps.push({ t: 'box', x0: craneX-0.95, y0: craneY-0.95, x1: craneX+0.95, y1: craneY+0.95, z0: 0, z1: mastH });
+      // Walkable concrete base pad
+      walkSurfaces.push({ x0: craneX-2.1, y0: craneY-2.1, x1: craneX+2.1, y1: craneY+2.1, zTop: 0.45 });
+      // Solid mast core STOPS cleanly under the catwalk (cabZ=7.4m) so you NEVER get blocked at the top of the ladder!
+      solidProps.push({ t: 'box', x0: craneX-0.88, y0: craneY-0.88, x1: craneX+0.88, y1: craneY+0.88, z0: 0.45, z1: 7.36 });
+      // Bullet-blocking elevated decks & cab & jib boom & counterweights (all walkable!)
+      walkSurfaces.push({ x0: craneX-1.65, y0: craneY-1.65, x1: craneX+1.65, y1: craneY+1.65, zTop: 7.58 }); // Operator catwalk
+      walkSurfaces.push({ x0: craneX+0.75, y0: craneY-0.85, x1: craneX+2.05, y1: craneY+0.85, zTop: 9.40 }); // Operator cab roof
+      walkSurfaces.push({ x0: craneX-5.2,  y0: craneY-0.82, x1: craneX+0.5,  y1: craneY+0.82, zTop: 9.68 }); // Rear counter-jib
+      walkSurfaces.push({ x0: craneX-0.5,  y0: craneY-0.68, x1: craneX+4.8,  y1: craneY+0.68, zTop: 9.68 }); // Forward jib (before gap)
+      walkSurfaces.push({ x0: craneX+4.8,  y0: craneY-0.68, x1: craneX+11.2, y1: craneY+0.68, zTop: 9.68 }); // Forward jib walkway (outer)
+      solidProps.push({ t: 'box', x0: craneX-1.45, y0: craneY-1.45, x1: craneX+1.45, y1: craneY+1.45, z0: 7.36, z1: 7.58 }); // Catwalk slab blocks bullets from below
+      solidProps.push({ t: 'box', x0: craneX+0.75, y0: craneY-0.85, x1: craneX+2.05, y1: craneY+0.85, z0: 7.58, z1: 9.40 }); // Operator cab solid box
+      solidProps.push({ t: 'box', x0: craneX-5.2,  y0: craneY-0.78, x1: craneX-3.0,  y1: craneY+0.78, z0: 9.05, z1: 10.15 }); // Counterweights solid
+      solidProps.push({ t: 'box', x0: craneX-0.5,  y0: craneY-0.62, x1: craneX+11.2, y1: craneY+0.62, z0: 9.35, z1: 9.68 }); // Jib steel deck solid
       addBox(craneX - 2.14, craneY - 2.14, 0.30, craneX + 2.14, craneY + 2.14, 0.42, cYellow, 'trim', 1.05, 0.90);
       addBox(craneX - 1.35, craneY - 1.35, 0.45, craneX + 1.35, craneY + 1.35, 0.90, cDark, 'trim', 1.05, 0.82);
 
@@ -1859,9 +2253,24 @@
         }
       }
       ladders.push({
-        baseX: craneX, baseY: ladY - 0.45, baseZ: 0,
+        baseX: craneX, baseY: ladY - 0.55, baseZ: 0,
         wallX: craneX, wallY: ladY,
-        topX: craneX, topY: craneY - 0.9, topZ: cabZ + 0.18,
+        topX: craneX, topY: craneY - 1.28, topZ: cabZ + 0.18,
+        side: 'N', nx: 0, ny: -1, style: 'industrial'
+      });
+      // Solid walkable steel plate walkway along the jib boom so walking out over the yard reads clearly!
+      addBox(craneX - 0.5, craneY - 0.62, jZ - 0.12, craneX + 11.2, craneY + 0.62, jZ + 0.04, '#334155', 'trim', 1.12, 0.85);
+      // Upper yellow steel ladder connecting catwalk (7.58m) straight up onto the jib boom (9.68m)!
+      const uLadX = craneX - 1.05, uLadY = craneY - 0.95;
+      addCyl(uLadX - 0.22, uLadY, cabZ + 0.18, jZ + 0.55, 0.04, 0.04, cYellow, 'ladder', 6);
+      addCyl(uLadX + 0.22, uLadY, cabZ + 0.18, jZ + 0.55, 0.04, 0.04, cYellow, 'ladder', 6);
+      for (let uz = cabZ + 0.55; uz <= jZ + 0.1; uz += 0.38) {
+        addBeam([uLadX - 0.22, uLadY, uz], [uLadX + 0.22, uLadY, uz], 0.03, '#e2e8f0', 'ladder');
+      }
+      ladders.push({
+        baseX: uLadX, baseY: uLadY - 0.35, baseZ: cabZ + 0.18,
+        wallX: uLadX, wallY: uLadY,
+        topX: craneX - 0.35, topY: craneY, topZ: jZ + 0.08,
         side: 'N', nx: 0, ny: -1, style: 'industrial'
       });
     }
@@ -2024,7 +2433,56 @@
     }
     // Neon City ('neon') intentionally has ZERO extra random objects to keep its sleek cyber skyline clean!
 
-    return { ground, faces, pal, ROOF_T, ladders, solidProps };
+        const doors = (m.houseDoors || []).map((d, idx) => {
+      const z0 = 0, z1 = Math.min(1.62, d.wallH - 0.08);
+      const isH = d.isHoriz;
+      const cx = (d.minC + d.maxC + 1) * 0.5;
+      const cy = (d.minR + d.maxR + 1) * 0.5;
+      const width = Math.min(1.16, Math.max(0.96, d.span * 0.92));
+      // Hinge on one side of the doorway opening, centered on the exact 0.24m thin brick wall line
+      const hingeX = isH ? (cx - width * 0.5) : cx;
+      const hingeY = isH ? cy : (cy - width * 0.5);
+      const baseAngle = isH ? 0 : Math.PI * 0.5;
+      const swingSign = (d.side === 's' || d.side === 'e') ? -1 : 1;
+      const doorStyle = m.palette === 'neon' ? 'neon' : (m.palette === 'yard' || m.palette === 'snow' || m.palette === 'killhouse' ? 'steel' : 'wood');
+      // Build flush 0.24m double-brick side piers + top header filling the doorway gap right up to the house walls!
+      const halfT = 0.12;
+      const adjCell = isH
+        ? (m.grid[d.minR]?.[d.minC - 1] || m.grid[d.maxR]?.[d.maxC + 1] || 1)
+        : (m.grid[d.minR - 1]?.[d.minC] || m.grid[d.maxR + 1]?.[d.maxC] || 1);
+      const wallCol = (adjCell === 2 ? pal.w2 : adjCell === 3 ? pal.w3 : adjCell === 4 ? pal.w4 : adjCell === 6 ? pal.w6 : adjCell === 7 ? pal.w7 : pal.w1);
+      const pierL0 = isH ? d.minC - 0.38 : d.minR - 0.38;
+      const pierL1 = isH ? (cx - width * 0.5 - 0.02) : (cy - width * 0.5 - 0.02);
+      const pierR0 = isH ? (cx + width * 0.5 + 0.02) : (cy + width * 0.5 + 0.02);
+      const pierR1 = isH ? d.maxC + 1.38 : d.maxR + 1.38;
+      if (isH) {
+        if (pierL1 > pierL0 + 0.02) {
+          addBox(pierL0, cy - halfT, 0, pierL1, cy + halfT, d.wallH, wallCol, 'wall', 1.0, 0.90);
+          solidProps.push({ x0: pierL0, y0: cy - halfT, z0: 0, x1: pierL1, y1: cy + halfT, z1: d.wallH });
+        }
+        if (pierR1 > pierR0 + 0.02) {
+          addBox(pierR0, cy - halfT, 0, pierR1, cy + halfT, d.wallH, wallCol, 'wall', 1.0, 0.90);
+          solidProps.push({ x0: pierR0, y0: cy - halfT, z0: 0, x1: pierR1, y1: cy + halfT, z1: d.wallH });
+        }
+        if (d.wallH > z1 + 0.06) {
+          addBox(pierL1, cy - halfT, z1 + 0.05, pierR0, cy + halfT, d.wallH, wallCol, 'wall', 1.0, 0.88);
+        }
+      } else {
+        if (pierL1 > pierL0 + 0.02) {
+          addBox(cx - halfT, pierL0, 0, cx + halfT, pierL1, d.wallH, wallCol, 'wall', 1.0, 0.86);
+          solidProps.push({ x0: cx - halfT, y0: pierL0, z0: 0, x1: cx + halfT, y1: pierL1, z1: d.wallH });
+        }
+        if (pierR1 > pierR0 + 0.02) {
+          addBox(cx - halfT, pierR0, 0, cx + halfT, pierR1, d.wallH, wallCol, 'wall', 1.0, 0.86);
+          solidProps.push({ x0: cx - halfT, y0: pierR0, z0: 0, x1: cx + halfT, y1: pierR1, z1: d.wallH });
+        }
+        if (d.wallH > z1 + 0.06) {
+          addBox(cx - halfT, pierL1, z1 + 0.05, cx + halfT, pierR0, d.wallH, wallCol, 'wall', 1.0, 0.84);
+        }
+      }
+      return { id: idx, cx, cy, z0, z1, width, hingeX, hingeY, baseAngle, swingSign, open: false, openAmt: 0, targetAmt: 0, isHoriz: isH, side: d.side, style: doorStyle, holes: [] };
+    });
+    return { ground, faces, pal, ROOF_T, ladders, solidProps, walkSurfaces, windows: breakableWindows, doors };
   }
 
   function findSafeOpenTile(m, x, y) {
@@ -2057,6 +2515,7 @@
     const h = Array.from({ length: NN }, () => Array(NN).fill(0));
     const roofs = Array.from({ length: NN }, () => Array(NN).fill(false));
     const roofH = Array.from({ length: NN }, () => Array(NN).fill(0));
+    const winStyleGrid = Array.from({ length: NN }, () => Array(NN).fill(null));
 
     // New outer 6.5m tall perimeter wall
     for (let i = 0; i < NN; i++) {
@@ -2071,6 +2530,7 @@
         h[r + PAD][c + PAD] = m.heights[r][c];
         if (m.roofs && m.roofs[r]) roofs[r + PAD][c + PAD] = m.roofs[r][c];
         if (m.roofH && m.roofH[r]) roofH[r + PAD][c + PAD] = m.roofH[r][c];
+        if (m.winStyleGrid && m.winStyleGrid[r]) winStyleGrid[r + PAD][c + PAD] = m.winStyleGrid[r][c];
       }
     }
 
@@ -2168,7 +2628,10 @@
     addCover(24, mid, 2, 2, 5.6, spireType); addCover(NN - 26, mid, 2, 2, 5.6, spireType);
     addCover(mid, 24, 2, 2, 5.6, spireType); addCover(mid, NN - 26, 2, 2, 5.6, spireType);
 
-    m.grid = g; m.heights = h; m.roofs = roofs; m.roofH = roofH;
+    m.grid = g; m.heights = h; m.roofs = roofs; m.roofH = roofH; m.winStyleGrid = winStyleGrid;
+    if (m.houseDoors) {
+      m.houseDoors = m.houseDoors.map(d => ({ ...d, minR: d.minR + PAD, maxR: d.maxR + PAD, minC: d.minC + PAD, maxC: d.maxC + PAD }));
+    }
 
     // Spread bases, team spawns, solo spawns & flags naturally across the larger 60x60 map
     const shiftPt = (p, dyExtra = 0) => [p[0] + PAD, p[1] + PAD + dyExtra];
@@ -2356,6 +2819,9 @@
       uniform float uLodStart;
       uniform float uLodRange;
       uniform float uQuality; // 2.0=ULTRA, 1.5=HIGH, 0.9=MED, 0.0=ECO
+      uniform float uClipActive;
+      uniform vec3 uClipMin;
+      uniform vec3 uClipMax;
       varying vec3 vCol;
       varying vec3 vNorm;
       varying vec3 vWPos;
@@ -2390,6 +2856,34 @@
       }
 
       void main() {
+        // Magnifying-glass window pass: completely ignore the inside of the building (walls, roof, interior, floor)!
+        if (uClipActive > 0.5 &&
+            vWPos.x >= uClipMin.x && vWPos.x <= uClipMax.x &&
+            vWPos.y >= uClipMin.y && vWPos.y <= uClipMax.y &&
+            vWPos.z >= uClipMin.z && vWPos.z <= uClipMax.z) {
+          discard;
+        }
+        // Small realistic 3D recessed bullet-hole decal (deep black hole going inward + smooth grey halo!)
+        if (vKind > 8.5) {
+          vec2 uv = vCol.xy * 2.0 - 1.0; // unpack [0,1] -> [-1,1]
+          float r = length(uv);
+          if (r > 1.0) discard;
+          float n = vnoise(vWPos.xy * 22.0 + vWPos.z * 22.0);
+          float rNoisy = r + (n - 0.5) * 0.09;
+          // Deep pitch-black inner cavity with directional 3D bevel lip so it looks like it goes INTO the wall
+          float coreMask = smoothstep(0.39, 0.21, rNoisy);
+          vec2 lightDir = normalize(vec2(0.35, -0.85));
+          float bevel = dot(normalize(uv + vec2(0.0001)), lightDir) * smoothstep(0.56, 0.28, rNoisy) * smoothstep(0.18, 0.36, rNoisy);
+          float haloMask = smoothstep(0.95, 0.34, rNoisy);
+          vec3 haloCol = vec3(0.46, 0.47, 0.50) + vec3(bevel * 0.22);
+          vec3 innerCol = vec3(0.012, 0.013, 0.016);
+          vec3 bhCol = mix(haloCol, innerCol, coreMask);
+          float bhAlpha = max(coreMask * 0.98, haloMask * 0.42);
+          float bhFog = clamp((vDist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+          bhCol = mix(bhCol, uFogCol, bhFog * 0.72);
+          gl_FragColor = vec4(bhCol, bhAlpha);
+          return;
+        }
         vec3 N = normalize(vNorm);
         vec3 L = normalize(vec3(0.52, 0.36, 0.77));
         vec3 V = normalize(uCamPos - vWPos);
@@ -2472,16 +2966,26 @@
           specStrength = 0.28;
           shininess = 32.0;
         } else if (vKind < 3.5) {
-          // Windows: dark recessed frames, diagonal sky reflection & glossy glass specular
+          // Legacy static windows: sleek sky reflection
           float u = abs(N.x) > 0.5 ? vWPos.y : vWPos.x;
-          float ru = fract(u * 2.6);
           float rv = fract(vWPos.z * 2.2);
-          float frame = smoothstep(0.05, 0.12, min(ru, 1.0 - ru)) * smoothstep(0.06, 0.13, min(rv, 1.0 - rv));
-          float skyRefl = clamp(0.35 + 0.65 * rv + 0.22 * sin(u * 3.0 + vWPos.z * 2.0), 0.0, 1.25);
-          vec3 glassCol = mix(albedo * 0.65, vec3(0.58, 0.78, 0.96) * skyRefl, 0.52);
-          albedo = mix(vec3(0.10, 0.12, 0.15), glassCol, frame);
-          specStrength = 0.95 * frame;
+          float skyRefl = clamp(0.38 + 0.62 * rv + 0.22 * sin(u * 3.0 + vWPos.z * 2.0), 0.0, 1.25);
+          albedo = mix(albedo * 0.65, vec3(0.58, 0.78, 0.96) * skyRefl, 0.52);
+          specStrength = 0.95;
           shininess = 64.0;
+        } else if (vKind > 6.5 && vKind < 7.5) {
+          // Clear glossy glass panes with subtle diagonal reflection & delicate horizontal blind hint
+          float u = abs(N.x) > 0.5 ? vWPos.y : vWPos.x;
+          float streak = smoothstep(0.45, 0.52, sin((u * 3.6 + vWPos.z * 2.8) * 3.14159) * 0.5 + 0.5);
+          vec3 tint = mix(albedo, vec3(0.92, 0.97, 1.0), 0.25 + streak * 0.45);
+          albedo = tint;
+          specStrength = 1.0;
+          shininess = 96.0;
+        } else if (vKind > 7.5 && vKind < 8.5) {
+          // Jagged remaining broken glass shards clinging to empty frame corners
+          albedo = mix(albedo, vec3(0.92, 0.98, 1.0), 0.65);
+          specStrength = 1.0;
+          shininess = 80.0;
         } else if (vKind > 4.5 && vKind < 5.5) {
           // Smooth/satin rounded columns, cylindrical barrels, helmets, roof caps & metal trim
           albedo *= 1.08 * mix(0.92, 1.08, fbm(vWPos.xy * 1.8 + vWPos.z * 1.5));
@@ -2545,7 +3049,10 @@
         float sunGlow = pow(max(dot(viewDir, L), 0.0), 5.0);
         vec3 horizonFog = mix(uFogCol, uFogCol * 0.82 + vec3(0.32, 0.22, 0.12), sunGlow * 0.55);
         vec3 finalCol = mix(baseOut, horizonFog, fogT * (1.0 - vEmissive * 0.85));
-        gl_FragColor = vec4(finalCol, 1.0);
+        float outAlpha = 1.0;
+        if (vKind > 6.5 && vKind < 7.5) outAlpha = (vEmissive > 0.5 ? 0.30 : 0.16);
+        else if (vKind > 7.5 && vKind < 8.5) outAlpha = 0.62;
+        gl_FragColor = vec4(finalCol, outAlpha);
       }
     `;
 
@@ -2583,6 +3090,9 @@
       uLodStart: gl.getUniformLocation(prog, 'uLodStart'),
       uLodRange: gl.getUniformLocation(prog, 'uLodRange'),
       uQuality: gl.getUniformLocation(prog, 'uQuality'),
+      uClipActive: gl.getUniformLocation(prog, 'uClipActive'),
+      uClipMin: gl.getUniformLocation(prog, 'uClipMin'),
+      uClipMax: gl.getUniformLocation(prog, 'uClipMax'),
     };
 
     const hexToRGB = (h) => {
@@ -2621,7 +3131,7 @@
           let n = q.norm ? q.norm : quadNormal(pts);
           if (isGround || q.kind === 'top' || q.kind === 'roofTop') n = [0, 0, 1];
           else if (q.kind === 'ceil') n = [0, 0, -1];
-          const kindCode = isGround ? 0 : (q.kind === 'win' || q.isWindow ? 3 : q.kind === 'ladder' ? 4 : q.kind === 'trim' ? 5 : q.kind === 'shadow' ? 6 : (q.kind === 'top' || q.kind === 'roofTop') ? 2 : 1);
+          const kindCode = isGround ? 0 : (q.kind === 'win' || q.isWindow ? 3 : q.kind === 'ladder' ? 4 : (q.kind === 'trim' || q.kind === 'winFrame') ? 5 : q.kind === 'shadow' ? 6 : (q.kind === 'top' || q.kind === 'roofTop') ? 2 : 1);
           const em = (q.isWindow && m.palette === 'neon') ? 1.0 : (q.kind === 'ladder' && m.palette === 'neon' ? 0.88 : 0.0);
           for (let t = 1; t < pts.length - 1; t++) {
             pushVert(tris, pts[0], rgb, n, em, kindCode);
@@ -2629,7 +3139,7 @@
             pushVert(tris, pts[t + 1], rgb, n, em, kindCode);
           }
           // Only draw crisp cyber-grid lines on Neon City — no cartoon black wireframe lines on realistic maps!
-          if (m.palette === 'neon' && !q.isWindow && q.kind !== 'ladder' && q.kind !== 'trim' && q.kind !== 'shadow') {
+          if (m.palette === 'neon' && !q.isWindow && q.kind !== 'ladder' && q.kind !== 'trim' && q.kind !== 'winFrame' && q.kind !== 'shadow') {
             const ec = isGround ? [0.13, 0.83, 0.93] : [rgb[0] * 0.52, rgb[1] * 0.65, rgb[2] * 0.85];
             const eEm = isGround ? 0.85 : 0.0;
             for (let e = 0; e < pts.length; e++) {
@@ -2640,11 +3150,12 @@
           }
         }
       };
-      const shadowFaces = [], winFaces = [], solidFaces = [];
+      const shadowFaces = [], winFaces = [], winFrameFaces = [], solidFaces = [];
       for (let i = 0; i < m.mesh.faces.length; i++) {
         const q = m.mesh.faces[i];
         if (q.kind === 'shadow') shadowFaces.push(q);
         else if (q.kind === 'win' || q.isWindow) winFaces.push(q);
+        else if (q.kind === 'winFrame') winFrameFaces.push(q);
         else solidFaces.push(q);
       }
       const gStart = 0;
@@ -2656,6 +3167,9 @@
       const sStart = tris.length / 11;
       addQuadList(solidFaces, false);
       const sCount = (tris.length / 11) - sStart;
+      const wfStart = tris.length / 11;
+      addQuadList(winFrameFaces, false);
+      const wfCount = (tris.length / 11) - wfStart;
       const wStart = tris.length / 11;
       addQuadList(winFaces, false);
       const wCount = (tris.length / 11) - wStart;
@@ -2665,7 +3179,7 @@
       const edgeBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edges), gl.STATIC_DRAW);
-      const rec = { buf: triBuf, count: tris.length / 11, gStart, gCount, shStart, shCount, sStart, sCount, wStart, wCount, edgeBuf, edgeCount: edges.length / 11 };
+      const rec = { buf: triBuf, count: tris.length / 11, gStart, gCount, shStart, shCount, sStart, sCount, wfStart, wfCount, wStart, wCount, edgeBuf, edgeCount: edges.length / 11 };
       buffers.set(m, rec);
       return rec;
     };
@@ -2726,6 +3240,7 @@
       gl.uniform1f(loc.uLodStart, perfStats.lodStart);
       gl.uniform1f(loc.uLodRange, perfStats.lodRange);
       gl.uniform1f(loc.uQuality, perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
+      gl.uniform1f(loc.uClipActive, 0.0);
 
       // Ordered zero-flicker draw passes: ground -> shadows -> solid 3D walls/trim -> windows
       gl.depthMask(false);
@@ -2733,6 +3248,7 @@
       if (rec.shCount > 0) gl.drawArrays(gl.TRIANGLES, rec.shStart, rec.shCount);
       gl.depthMask(true);
       if (rec.sCount > 0) gl.drawArrays(gl.TRIANGLES, rec.sStart, rec.sCount);
+      if (rec.wfCount > 0) gl.drawArrays(gl.TRIANGLES, rec.wfStart, rec.wfCount);
       if (rec.wCount > 0) {
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(-2.0, -2.0);
@@ -3012,7 +3528,265 @@
       gl.drawArrays(gl.TRIANGLES, 0, aVerts.length / 11);
     };
 
-    return { ok: true, renderWorld, renderActors, hexToRGB };
+    // --- Dynamic Transparent Breakable Windows + Faint Interior Blinds + Jagged Broken Shards ---
+    const winDynBuf = gl.createBuffer();
+    const renderWindows = (m) => {
+      if (lost || !m || !m.mesh || !m.mesh.windows || m.mesh.windows.length === 0) return;
+      const wv = [];
+      const pv = (p, rgb, n, em, kind) => wv.push(p[0],p[1],p[2], rgb[0],rgb[1],rgb[2], n[0],n[1],n[2], em, kind);
+      const wins = m.mesh.windows;
+      for (let i = 0; i < wins.length; i++) {
+        const w = wins[i];
+        const n = [w.nx, w.ny, 0];
+        const rgb = hexToRGB(w.col);
+        const hw = w.halfW;
+        const p00 = [w.mx - w.dx*hw, w.my - w.dy*hw, w.wz0];
+        const p10 = [w.mx + w.dx*hw, w.my + w.dy*hw, w.wz0];
+        const p11 = [w.mx + w.dx*hw, w.my + w.dy*hw, w.wz1];
+        const p01 = [w.mx - w.dx*hw, w.my - w.dy*hw, w.wz1];
+        if (!w.broken) {
+          // Crystal-clear glass (no opaque blinds blocking the view through!)
+          // Translucent clear glossy glass pane (kind 7)
+          const em = w.isNeon ? 0.72 : 0.0;
+          pv(p00, rgb, n, em, 7); pv(p10, rgb, n, em, 7); pv(p11, rgb, n, em, 7);
+          pv(p00, rgb, n, em, 7); pv(p11, rgb, n, em, 7); pv(p01, rgb, n, em, 7);
+        } else {
+          // Broken permanently for the round: jagged triangular glass shards clinging to frame corners!
+          const shardCol = [0.82, 0.94, 1.0];
+          const cw = hw * 0.30, ch = (w.wz1 - w.wz0) * 0.24;
+          const tri = (a, b, c) => { pv(a, shardCol, n, 0.0, 8); pv(b, shardCol, n, 0.0, 8); pv(c, shardCol, n, 0.0, 8); };
+          tri(p00, [p00[0]+w.dx*cw, p00[1]+w.dy*cw, w.wz0], [p00[0]+w.dx*cw*0.3, p00[1]+w.dy*cw*0.3, w.wz0+ch]);
+          tri(p10, [p10[0]-w.dx*cw*0.85, p10[1]-w.dy*cw*0.85, w.wz0], [p10[0], p10[1], w.wz0+ch*0.9]);
+          tri(p01, [p01[0]+w.dx*cw*0.9, p01[1]+w.dy*cw*0.9, w.wz1], [p01[0], p01[1], w.wz1-ch*0.75]);
+          tri(p11, [p11[0]-w.dx*cw*0.65, p11[1]-w.dy*cw*0.65, w.wz1], [p11[0]-w.dx*cw*0.18, p11[1]-w.dy*cw*0.18, w.wz1-ch*1.1]);
+        }
+      }
+      if (wv.length === 0) return;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, winDynBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wv), gl.DYNAMIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES, 0, wv.length / 11);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    };
+
+    // --- Dynamic High-Quality Hinged 3D Doors on Every House (Smooth Swing Animation!) ---
+    const doorDynBuf = gl.createBuffer();
+    const renderDoors = (m) => {
+      if (lost || !m || !m.mesh || !m.mesh.doors || m.mesh.doors.length === 0) return;
+      const dv = [];
+      const pushDBox = (hx, hy, ang, lx0, ly0, lz0, lx1, ly1, lz1, col, em = 0.0, kind = 5) => {
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const rgb = Array.isArray(col) ? col : hexToRGB(col);
+        const xf = (x, y, z) => [hx + x * ca - y * sa, hy + x * sa + y * ca, z];
+        const nf = (nx, ny, nz) => [nx * ca - ny * sa, nx * sa + ny * ca, nz];
+        const v000=xf(lx0,ly0,lz0), v100=xf(lx1,ly0,lz0), v110=xf(lx1,ly1,lz0), v010=xf(lx0,ly1,lz0);
+        const v001=xf(lx0,ly0,lz1), v101=xf(lx1,ly0,lz1), v111=xf(lx1,ly1,lz1), v011=xf(lx0,ly1,lz1);
+        const q = (a,b,c,d,n,sh=1.0) => {
+          const r=Math.min(1,rgb[0]*sh), g=Math.min(1,rgb[1]*sh), bl=Math.min(1,rgb[2]*sh);
+          dv.push(a[0],a[1],a[2],r,g,bl,n[0],n[1],n[2],em,kind,
+                  b[0],b[1],b[2],r,g,bl,n[0],n[1],n[2],em,kind,
+                  c[0],c[1],c[2],r,g,bl,n[0],n[1],n[2],em,kind,
+                  a[0],a[1],a[2],r,g,bl,n[0],n[1],n[2],em,kind,
+                  c[0],c[1],c[2],r,g,bl,n[0],n[1],n[2],em,kind,
+                  d[0],d[1],d[2],r,g,bl,n[0],n[1],n[2],em,kind);
+        };
+        q(v001,v101,v111,v011,nf(0,0,1),1.05); q(v000,v010,v110,v100,nf(0,0,-1),0.72);
+        q(v100,v110,v111,v101,nf(1,0,0),1.00); q(v010,v000,v001,v011,nf(-1,0,0),0.90);
+        q(v000,v100,v101,v001,nf(0,-1,0),0.96); q(v110,v010,v011,v111,nf(0,1,0),0.88);
+      };
+      for (let i = 0; i < m.mesh.doors.length; i++) {
+        const d = m.mesh.doors[i];
+        const ang = d.baseAngle + d.swingSign * d.openAmt * 1.54; // 0° -> ~88° smooth hinge swing!
+        const w = d.width, h = d.z1 - d.z0;
+        const slabCol = d.style === 'wood' ? '#6b3f23' : (d.style === 'neon' ? '#1e293b' : '#475569');
+        const trimCol = d.style === 'wood' ? '#4a2a15' : (d.style === 'neon' ? '#0f172a' : '#334155');
+        const frameCol = d.style === 'wood' ? '#e5e7eb' : (d.style === 'neon' ? '#22d3ee' : '#1f2937');
+        const hwCol = d.style === 'wood' ? '#d4af37' : (d.style === 'neon' ? '#38bdf8' : '#cbd5e1');
+        // Static outer door casing jambs & header
+        const fb = d.baseAngle;
+        pushDBox(d.hingeX, d.hingeY, fb, -0.05, -0.135, d.z0, 0.02, 0.135, d.z1 + 0.05, frameCol);
+        pushDBox(d.hingeX, d.hingeY, fb, w - 0.02, -0.135, d.z0, w + 0.05, 0.135, d.z1 + 0.05, frameCol);
+        pushDBox(d.hingeX, d.hingeY, fb, -0.05, -0.135, d.z1, w + 0.05, 0.135, d.z1 + 0.07, frameCol);
+        // Hinged swinging door slab
+        pushDBox(d.hingeX, d.hingeY, ang, 0.01, -0.036, d.z0 + 0.01, w - 0.01, 0.036, d.z1, slabCol);
+        // Raised recessed panel trims (top pair & bottom pair)
+        const px0 = w * 0.13, px1 = w * 0.45, px2 = w * 0.55, px3 = w * 0.87;
+        pushDBox(d.hingeX, d.hingeY, ang, px0, -0.044, h * 0.54, px1, 0.044, h * 0.87, trimCol);
+        pushDBox(d.hingeX, d.hingeY, ang, px2, -0.044, h * 0.54, px3, 0.044, h * 0.87, trimCol);
+        pushDBox(d.hingeX, d.hingeY, ang, px0, -0.044, h * 0.16, px1, 0.044, h * 0.44, trimCol);
+        pushDBox(d.hingeX, d.hingeY, ang, px2, -0.044, h * 0.16, px3, 0.044, h * 0.44, trimCol);
+        // Bottom metallic kick plate
+        pushDBox(d.hingeX, d.hingeY, ang, 0.04, -0.045, d.z0 + 0.02, w - 0.04, 0.045, d.z0 + 0.16, '#94a3b8');
+        // Brass/chrome lever handles on BOTH sides
+        pushDBox(d.hingeX, d.hingeY, ang, w * 0.81, -0.068, h * 0.46, w * 0.89, 0.068, h * 0.53, hwCol, d.style === 'neon' ? 0.65 : 0.0);
+        pushDBox(d.hingeX, d.hingeY, ang, w * 0.72, -0.078, h * 0.485, w * 0.85, -0.056, h * 0.505, hwCol);
+        pushDBox(d.hingeX, d.hingeY, ang, w * 0.72, 0.056, h * 0.485, w * 0.85, 0.078, h * 0.505, hwCol);
+        // Subtle twin hinge knuckles on hinge edge
+        pushDBox(d.hingeX, d.hingeY, fb, -0.012, -0.048, h * 0.22, 0.022, 0.048, h * 0.29, '#64748b');
+        pushDBox(d.hingeX, d.hingeY, fb, -0.012, -0.048, h * 0.74, 0.022, 0.048, h * 0.81, '#64748b');
+      }
+      if (dv.length === 0) return;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, doorDynBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dv), gl.DYNAMIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.drawArrays(gl.TRIANGLES, 0, dv.length / 11);
+    };
+
+    // --- MAGNIFYING-GLASS WINDOWS: 2x optical magnification through intact panes, completely ignoring the building interior! ---
+    const renderWindowMagnifiers = (m, camPos, fwd, right, up, focalPx, w, h, shakeX, shakeY, bobY) => {
+      if (lost || !m || !m.mesh || !m.mesh.windows || m.mesh.windows.length === 0) return;
+      const rec = buffers.get(m);
+      if (!rec) return;
+      const rw = c.width, rh = c.height;
+      const sxRatio = rw / Math.max(1, w), syRatio = rh / Math.max(1, h);
+      const projPt = (p) => {
+        const dx = p[0] - camPos[0], dy = p[1] - camPos[1], dz = p[2] - camPos[2];
+        const cz = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
+        if (cz < 0.22) return null;
+        const cx = dx * right[0] + dy * right[1] + dz * right[2];
+        const cy = dx * up[0] + dy * up[1] + dz * up[2];
+        const sx = w * 0.5 + (cx / cz) * focalPx + shakeX;
+        const sy = h * 0.5 - (cy / cz) * focalPx + shakeY + bobY;
+        return [sx, sy, cz];
+      };
+      // Collect up to 2 closest visible intact windows for silky 60fps on iMac M1 & iPhone 11
+      const cands = [];
+      for (let i = 0; i < m.mesh.windows.length; i++) {
+        const win = m.mesh.windows[i];
+        if (win.broken || !win.houseBox) continue;
+        const dist = Math.hypot(win.mx - camPos[0], win.my - camPos[1], ((win.wz0 + win.wz1) * 0.5) - camPos[2]);
+        if (dist < 0.35 || dist > 11.5) continue;
+        const hw = win.halfW;
+        const p0 = projPt([win.mx - win.dx*hw, win.my - win.dy*hw, win.wz0]);
+        const p1 = projPt([win.mx + win.dx*hw, win.my + win.dy*hw, win.wz0]);
+        const p2 = projPt([win.mx + win.dx*hw, win.my + win.dy*hw, win.wz1]);
+        const p3 = projPt([win.mx - win.dx*hw, win.my - win.dy*hw, win.wz1]);
+        if (!p0 || !p1 || !p2 || !p3) continue;
+        const minX = Math.max(0, Math.min(p0[0], p1[0], p2[0], p3[0]));
+        const maxX = Math.min(w, Math.max(p0[0], p1[0], p2[0], p3[0]));
+        const minY = Math.max(0, Math.min(p0[1], p1[1], p2[1], p3[1]));
+        const maxY = Math.min(h, Math.max(p0[1], p1[1], p2[1], p3[1]));
+        const bw = maxX - minX, bh = maxY - minY;
+        if (bw < 24 || bh < 24) continue;
+        // Skip if player is actually standing inside this window's own house looking out? No, even inside it ignores that building!
+        const cxScr = (minX + maxX) * 0.5, cyScr = (minY + maxY) * 0.5;
+        const centerDist = Math.hypot(cxScr - w * 0.5, cyScr - h * 0.5);
+        cands.push({ win, dist, score: dist + centerDist * 0.008, minX, maxX, minY, maxY });
+      }
+      if (cands.length === 0) return;
+      cands.sort((a, b) => a.score - b.score);
+      const count = Math.min(perfStats.tier === 'ECO' ? 1 : 2, cands.length);
+
+      const stride = 11 * 4;
+      const magFocal = focalPx * 1.95; // Genuine ~2x optical magnifying-glass zoom!
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, rec.buf);
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.uniform3f(loc.uCamPos, camPos[0], camPos[1], camPos[2]);
+      gl.uniform3f(loc.uForward, fwd[0], fwd[1], fwd[2]);
+      gl.uniform3f(loc.uRight, right[0], right[1], right[2]);
+      gl.uniform3f(loc.uUp, up[0], up[1], up[2]);
+      gl.uniform1f(loc.uFocalX, (magFocal * 2) / Math.max(1, w));
+      gl.uniform1f(loc.uFocalY, (magFocal * 2) / Math.max(1, h));
+      gl.uniform2f(loc.uShake, (shakeX * 2) / Math.max(1, w), -((shakeY + bobY) * 2) / Math.max(1, h));
+      gl.uniform1f(loc.uNear, 0.14);
+      gl.uniform1f(loc.uFar, Math.max(300.0, perfStats.fogEnd + 35.0));
+
+      gl.enable(gl.SCISSOR_TEST);
+      gl.uniform1f(loc.uClipActive, 1.0);
+      for (let i = 0; i < count; i++) {
+        const it = cands[i];
+        const hb = it.win.houseBox;
+        const scX = Math.max(0, Math.floor(it.minX * sxRatio));
+        const scY = Math.max(0, Math.floor((h - it.maxY) * syRatio));
+        const scW = Math.max(1, Math.min(rw - scX, Math.ceil((it.maxX - it.minX) * sxRatio)));
+        const scH = Math.max(1, Math.min(rh - scY, Math.ceil((it.maxY - it.minY) * syRatio)));
+        gl.scissor(scX, scY, scW, scH);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniform3f(loc.uClipMin, hb.x0, hb.y0, hb.z0);
+        gl.uniform3f(loc.uClipMax, hb.x1, hb.y1, hb.z1);
+        gl.depthMask(false);
+        if (rec.gCount > 0) gl.drawArrays(gl.TRIANGLES, rec.gStart, rec.gCount);
+        if (rec.shCount > 0) gl.drawArrays(gl.TRIANGLES, rec.shStart, rec.shCount);
+        gl.depthMask(true);
+        if (rec.sCount > 0) gl.drawArrays(gl.TRIANGLES, rec.sStart, rec.sCount);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.uniform1f(loc.uClipActive, 0.0);
+      gl.uniform1f(loc.uFocalX, (focalPx * 2) / Math.max(1, w));
+      gl.uniform1f(loc.uFocalY, (focalPx * 2) / Math.max(1, h));
+      if (rec.wfCount > 0) gl.drawArrays(gl.TRIANGLES, rec.wfStart, rec.wfCount);
+    };
+
+    const holeDynBuf = gl.createBuffer();
+    const renderBulletHoles = (holes) => {
+      if (lost || !holes || holes.length === 0) return;
+      const hv = [];
+      const pv = (p, u, v, n) => hv.push(p[0], p[1], p[2], u, v, 0.0, n[0], n[1], n[2], 0.0, 9.0);
+      for (let i = 0; i < holes.length; i++) {
+        const h = holes[i];
+        const nx = h.nx, ny = h.ny, nz = h.nz;
+        const n = [nx, ny, nz];
+        let tx, ty, tz, bx, by, bz;
+        if (Math.abs(nz) > 0.7) {
+          tx = 1; ty = 0; tz = 0;
+          bx = 0; by = 1; bz = 0;
+        } else {
+          const len = Math.hypot(-ny, nx) || 1;
+          tx = -ny / len; ty = nx / len; tz = 0;
+          bx = 0; by = 0; bz = 1;
+        }
+        const s = h.size || 0.095;
+        const cx = h.x + nx * 0.014, cy = h.y + ny * 0.014, cz = h.z + nz * 0.014;
+        const p00 = [cx - tx*s - bx*s, cy - ty*s - by*s, cz - tz*s - bz*s];
+        const p10 = [cx + tx*s - bx*s, cy + ty*s - by*s, cz + tz*s - bz*s];
+        const p11 = [cx + tx*s + bx*s, cy + ty*s + by*s, cz + tz*s + bz*s];
+        const p01 = [cx - tx*s + bx*s, cy - ty*s + by*s, cz - tz*s + bz*s];
+        pv(p00, 0, 0, n); pv(p10, 1, 0, n); pv(p11, 1, 1, n);
+        pv(p00, 0, 0, n); pv(p11, 1, 1, n); pv(p01, 0, 1, n);
+      }
+      if (hv.length === 0) return;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, holeDynBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(hv), gl.DYNAMIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
+      gl.uniform1f(loc.uClipActive, 0.0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-3.5, -3.5);
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES, 0, hv.length / 11);
+      gl.depthMask(true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.disable(gl.BLEND);
+    };
+
+    return { ok: true, renderWorld, renderActors, renderWindows, renderDoors, renderWindowMagnifiers, renderBulletHoles, hexToRGB };
   })();
 
   // --- Procedural Textures (Walls + Real TOP-OF-OBJECT Surfaces!) ---
@@ -3139,7 +3913,7 @@
   };
 
   let bots = []; // Unified array: team === 'blue' (allies), 'red' (enemies), or 'solo' (FFA!)
-  let pickups = [], projectiles = [], particles = [], worldSparks = [], dmgIndicators = [], dmgPopups = [], tracers = [];
+  let pickups = [], projectiles = [], particles = [], worldSparks = [], bulletHoles = [], dmgIndicators = [], dmgPopups = [], tracers = [];
   let ambientMotes = Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), spd: 0.02 + Math.random() * 0.05, sz: 1 + Math.random() * 1.8 }));
   let multiKillCount = 0, multiKillTimer = 0, medalTimer = 0, slowMoTimer = 0, pendingWinReason = '', footstepTimer = 0;
 
@@ -3251,16 +4025,17 @@
     },
     setWeaponTriggers(w, isEmpty = false) {
       if (!this.isPaired || !this.isDualSenseModel || !w) return;
-      // Mode 0x01=continuous resistance, 0x02=weapon click/break, 0x06=automatic vibration
-      if (isEmpty) this.r2Effect = [0x01, 0x01, 0xff, 0, 0, 0, 0, 0, 0, 0, 0];
-      else if (w.id === 'm870' || w.id === 'spas') this.r2Effect = [0x02, 0x20, 0x70, 0xff, 0, 0, 0, 0, 0, 0, 0];
-      else if (w.id === 'l96' || w.id === 'barrett') this.r2Effect = [0x02, 0x35, 0x80, 0xf2, 0, 0, 0, 0, 0, 0, 0];
-      else if (w.id === 'mp5k' || w.id === 'p90' || w.id === 'vec') this.r2Effect = [0x06, 0x20, 0x95, 0x28, 0, 0, 0, 0, 0, 0, 0];
-      else if (w.id === 'ak47' || w.id === 'scar') this.r2Effect = [0x06, 0x28, 0xd8, 0x13, 0, 0, 0, 0, 0, 0, 0];
-      else if (w.id === 'm4a1') this.r2Effect = [0x06, 0x24, 0xb8, 0x16, 0, 0, 0, 0, 0, 0, 0];
-      else this.r2Effect = [0x02, 0x18, 0x55, 0xb0, 0, 0, 0, 0, 0, 0, 0];
-      // Subtle L2 ADS resistance wall
-      this.l2Effect = [0x01, 0x18, 0x55, 0, 0, 0, 0, 0, 0, 0, 0];
+      // Mode 0x01=continuous resistance, 0x02=weapon click/break, 0x06=automatic vibration (tuned comfortable & realistic!)
+      if (isEmpty) this.r2Effect = [0x01, 0x12, 0x60, 0, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'm870' || w.id === 'spas') this.r2Effect = [0x02, 0x22, 0x62, 0x8a, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'l96' || w.id === 'barrett') this.r2Effect = [0x02, 0x2c, 0x68, 0x7e, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'vec') this.r2Effect = [0x06, 0x18, 0x3a, 0x28, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'mp5k' || w.id === 'p90') this.r2Effect = [0x06, 0x18, 0x42, 0x24, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'ak47' || w.id === 'scar') this.r2Effect = [0x06, 0x1e, 0x60, 0x14, 0, 0, 0, 0, 0, 0, 0];
+      else if (w.id === 'm4a1') this.r2Effect = [0x06, 0x1a, 0x4a, 0x16, 0, 0, 0, 0, 0, 0, 0];
+      else this.r2Effect = [0x02, 0x16, 0x44, 0x4e, 0, 0, 0, 0, 0, 0, 0];
+      // Very light tactile L2 ADS resistance (comfortable for long matches!)
+      this.l2Effect = [0x01, 0x1a, 0x22, 0, 0, 0, 0, 0, 0, 0, 0];
       this.send(true);
     },
     clearTriggers() {
@@ -3485,6 +4260,15 @@
     let sup = heightAt(x, y);
     const rh = roofAt(x, y);
     if (rh > 0 && z >= rh - 0.32 && rh > sup) sup = rh;
+    const ws = map && map.mesh && map.mesh.walkSurfaces;
+    if (ws && ws.length) {
+      for (let i = 0; i < ws.length; i++) {
+        const s = ws[i];
+        if (x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1 && z >= s.zTop - 0.38 && s.zTop > sup) {
+          sup = s.zTop;
+        }
+      }
+    }
     return sup;
   }
   function hitsSolidProp(x, y, z, radius = 0) {
@@ -3492,7 +4276,7 @@
     if (!props || props.length === 0) return false;
     for (let i = 0; i < props.length; i++) {
       const p = props[i];
-      if (z >= p.z1 || z + 0.01 < p.z0) continue;
+      if (z >= p.z1 - 0.04 || z + 0.20 < p.z0) continue;
       if (p.t === 'cyl') {
         const dx = x - p.x, dy = y - p.y, rr = p.r + radius;
         if (dx * dx + dy * dy < rr * rr) return true;
@@ -3520,6 +4304,13 @@
       if (heightAt(cx, cy) > maxStep) return false;
     }
     if (hitsSolidProp(x, y, maxStep, radius)) return false;
+    if (map && map.mesh && map.mesh.doors && maxStep < 1.65) {
+      for (const d of map.mesh.doors) {
+        if (d.openAmt >= 0.52) continue;
+        if (Math.abs(x - d.cx) < (d.isHoriz ? d.width * 0.52 + radius : 0.14 + radius) &&
+            Math.abs(y - d.cy) < (d.isHoriz ? 0.14 + radius : d.width * 0.52 + radius)) return false;
+      }
+    }
     return true;
   }
   function nearestOpenCell(x, y, z = 0) {
@@ -3566,7 +4357,15 @@
       const px = player.x + dirX * d, py = player.y + dirY * d;
       const wh = heightAt(px, py);
       const rh = roofAt(px, py);
-      const cand = (rh > 0 && rh > player.z + 0.18 && rh <= player.z + 1.32) ? rh : wh;
+      let wsTop = 0;
+      const wsList = map && map.mesh && map.mesh.walkSurfaces;
+      if (wsList) {
+        for (let wi = 0; wi < wsList.length; wi++) {
+          const s = wsList[wi];
+          if (px >= s.x0 && px <= s.x1 && py >= s.y0 && py <= s.y1 && s.zTop > player.z + 0.18 && s.zTop <= player.z + 1.32 && s.zTop > wsTop) wsTop = s.zTop;
+        }
+      }
+      const cand = wsTop > 0 ? wsTop : ((rh > 0 && rh > player.z + 0.18 && rh <= player.z + 1.32) ? rh : wh);
       if (cand > player.z + 0.18 && cand <= player.z + 1.32) {
         return { x: Math.floor(px) + 0.5, y: Math.floor(py) + 0.5, z: cand };
       }
@@ -3607,7 +4406,7 @@
 
   function hasRawLOS(x1, y1, z1, x2, y2, z2) {
     const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(dx, dy, dz);
     if (dist < 0.03) return true;
     const steps = Math.ceil(dist / 0.04);
     for (let i = 1; i < steps; i++) {
@@ -3615,6 +4414,13 @@
       const cx = x1 + dx * t, cy = y1 + dy * t, cz = z1 + dz * t;
       if (heightAt(cx, cy) > cz) return false;
       if (hitsSolidProp(cx, cy, cz, 0.03)) return false;
+      if (map && map.mesh && map.mesh.doors && cz < 1.62) {
+        for (const d of map.mesh.doors) {
+          if (d.openAmt >= 0.52) continue;
+          if (Math.abs(cx - d.cx) < (d.isHoriz ? d.width * 0.52 : 0.10) &&
+              Math.abs(cy - d.cy) < (d.isHoriz ? 0.10 : d.width * 0.52)) return false;
+        }
+      }
       const rh = roofAt(cx, cy);
       if (rh > 0 && cz < rh + 0.08 && cz > rh - 0.24) return false;
     }
@@ -3838,7 +4644,11 @@
     AudioFX.init();
     map = MAPS[config.mapKey];
     buildTextures(map.palette);
-    bots = []; pickups = []; projectiles = []; particles = []; worldSparks = []; dmgIndicators = []; dmgPopups = []; tracers = [];
+    if (map && map.mesh) {
+      if (map.mesh.windows) for (const win of map.mesh.windows) win.broken = false;
+      if (map.mesh.doors) for (const dr of map.mesh.doors) { dr.open = false; dr.openAmt = 0; dr.targetAmt = 0; dr.holes = []; }
+    }
+    bots = []; pickups = []; projectiles = []; particles = []; worldSparks = []; bulletHoles = []; dmgIndicators = []; dmgPopups = []; tracers = [];
     multiKillCount = 0; multiKillTimer = 0; medalTimer = 0; slowMoTimer = 0; pendingWinReason = ''; attackerHits.clear(); deathTrace = null;
     $('medal-pop').classList.remove('show');
 
@@ -4293,6 +5103,115 @@
     AudioFX.reload(); rumble(0.28, 0.32, 65); updateHUD();
   }
 
+  function addWorldBulletHole(x, y, z, nx, ny, nz, size) {
+    if (!map || map.palette === 'neon') return;
+    if (![x, y, z, nx, ny, nz, size].every(Number.isFinite)) return;
+    bulletHoles.push({ x, y, z: Math.max(0.02, z), nx, ny, nz, size: Math.max(0.03, Math.min(0.14, size)) });
+    if (bulletHoles.length > 220) bulletHoles.shift();
+  }
+  function addDoorBulletHole(di, u, z, side, size) {
+    if (!map || map.palette === 'neon' || !map.mesh || !map.mesh.doors) return;
+    const dr = map.mesh.doors[di];
+    if (!dr || ![u, z, side, size].every(Number.isFinite)) return;
+    if (!dr.holes) dr.holes = [];
+    dr.holes.push({
+      u: Math.max(0.03, Math.min(dr.width - 0.03, u)),
+      z: Math.max(0.05, Math.min(dr.z1 - 0.05, z)),
+      side: side >= 0 ? 1 : -1,
+      size: Math.max(0.03, Math.min(0.14, size))
+    });
+    if (dr.holes.length > 24) dr.holes.shift();
+  }
+  function traceBulletHoleRay(ox, oy, oz, dirX, dirY, pitchTan, maxDist, sfx, broadcastOnline = false) {
+    if (!map || map.palette === 'neon') return;
+    const holeSize = sfx === 'sniper' ? 0.082 : (sfx === 'shotgun' ? 0.044 : (sfx === 'ak' ? 0.064 : 0.054));
+    let t = 0.25;
+    while (t < maxDist) {
+      const rx = ox + dirX * t, ry = oy + dirY * t, rz = oz + pitchTan * t;
+      if (map.mesh && map.mesh.doors && rz >= 0.01 && rz <= 1.68) {
+        for (let di = 0; di < map.mesh.doors.length; di++) {
+          const dr = map.mesh.doors[di];
+          if (rz < dr.z0 || rz > dr.z1) continue;
+          const ang = dr.baseAngle + dr.swingSign * dr.openAmt * 1.54;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const relX = rx - dr.hingeX, relY = ry - dr.hingeY;
+          const lx = relX * ca + relY * sa;
+          const ly = -relX * sa + relY * ca;
+          if (lx >= 0.02 && lx <= dr.width - 0.02 && Math.abs(ly) <= 0.105) {
+            const pRelX = (rx - dirX * 0.22) - dr.hingeX, pRelY = (ry - dirY * 0.22) - dr.hingeY;
+            const pLy = -pRelX * sa + pRelY * ca;
+            const side = pLy >= 0 ? 1 : -1;
+            const sLy = side * 0.046;
+            worldSparks.push({ x: dr.hingeX + lx * ca - sLy * sa, y: dr.hingeY + lx * sa + sLy * ca, z: Math.max(0.05, rz), life: 0.18, maxLife: 0.18, color: '#fbbf24', size: 0.085 });
+            addDoorBulletHole(di, lx, rz, side, holeSize);
+            if (broadcastOnline && onlineState.enabled) sendNet({ type: 'hole', k: 'd', di, u: lx, z: rz, side, s: holeSize });
+            return;
+          }
+        }
+      }
+      const hitProp = hitsSolidProp(rx, ry, rz, 0.04);
+      const hitGround = rz < 0;
+      const hitWall = heightAt(rx, ry) > rz;
+      if (hitGround || hitWall || hitProp) {
+        let tLo = Math.max(0.05, t - 0.22), tHi = t;
+        for (let bi = 0; bi < 6; bi++) {
+          const tm = (tLo + tHi) * 0.5;
+          const mx = ox + dirX * tm, my = oy + dirY * tm, mz = oz + pitchTan * tm;
+          if (mz < 0 || heightAt(mx, my) > mz || hitsSolidProp(mx, my, mz, 0.04)) tHi = tm; else tLo = tm;
+        }
+        const hx = ox + dirX * tLo, hy = oy + dirY * tLo, hz = oz + pitchTan * tLo;
+        const ix = ox + dirX * tHi, iy = oy + dirY * tHi, iz = oz + pitchTan * tHi;
+        let nx = 0, ny = 0, nz = 1;
+        if (hitGround || iz <= 0.025) { nx = 0; ny = 0; nz = 1; }
+        else if (hitProp && map.mesh && map.mesh.solidProps) {
+          let bestD = 999;
+          for (let pi = 0; pi < map.mesh.solidProps.length; pi++) {
+            const sp = map.mesh.solidProps[pi];
+            if (ix >= sp.x0 - 0.08 && ix <= sp.x1 + 0.08 && iy >= sp.y0 - 0.08 && iy <= sp.y1 + 0.08 && iz >= sp.z0 - 0.08 && iz <= sp.z1 + 0.08) {
+              const faces = [[Math.abs(ix-sp.x0),-1,0,0],[Math.abs(ix-sp.x1),1,0,0],[Math.abs(iy-sp.y0),0,-1,0],[Math.abs(iy-sp.y1),0,1,0],[Math.abs(iz-sp.z0),0,0,-1],[Math.abs(iz-sp.z1),0,0,1]];
+              for (const [dv, fnx, fny, fnz] of faces) { if (dv < bestD) { bestD = dv; nx = fnx; ny = fny; nz = fnz; } }
+              break;
+            }
+          }
+        } else {
+          const prevH = heightAt(hx, hy);
+          if (hz > prevH + 0.02 && iz <= heightAt(ix, iy) + 0.03 && pitchTan < -0.15) { nx = 0; ny = 0; nz = 1; }
+          else {
+            const dxF = ix - Math.floor(ix), dyF = iy - Math.floor(iy);
+            const mSide = Math.min(dxF, 1 - dxF, dyF, 1 - dyF);
+            if (mSide === dxF) { nx = -1; ny = 0; nz = 0; }
+            else if (mSide === 1 - dxF) { nx = 1; ny = 0; nz = 0; }
+            else if (mSide === dyF) { nx = 0; ny = -1; nz = 0; }
+            else { nx = 0; ny = 1; nz = 0; }
+          }
+        }
+        let onWin = false;
+        if (map.mesh && map.mesh.windows) {
+          for (let wi = 0; wi < map.mesh.windows.length; wi++) {
+            const wn = map.mesh.windows[wi];
+            if (hz >= wn.wz0 - 0.05 && hz <= wn.wz1 + 0.05) {
+              const wx = hx - wn.mx, wy = hy - wn.my;
+              if (Math.abs(wx * wn.dx + wy * wn.dy) <= wn.halfW + 0.05 && Math.abs(wx * wn.nx + wy * wn.ny) < 0.22) { onWin = true; break; }
+            }
+          }
+        }
+        if (!onWin) {
+          let bhX = hx, bhY = hy;
+          const hitR = Math.floor(iy), hitC = Math.floor(ix);
+          const isHouseWall = map.roofs && map.roofs[hitR] && map.roofs[hitR][hitC] && map.heights[hitR] && map.heights[hitR][hitC] > 0.5 && map.grid[hitR] && map.grid[hitR][hitC] !== 5 && map.grid[hitR][hitC] !== 7;
+          if (isHouseWall && Math.abs(nz) < 0.5) {
+            if (ny !== 0) bhY = hitR + 0.5 + ny * 0.12;
+            else if (nx !== 0) bhX = hitC + 0.5 + nx * 0.12;
+          }
+          worldSparks.push({ x: bhX + nx * 0.04, y: bhY + ny * 0.04, z: Math.max(0.05, hz), life: 0.18, maxLife: 0.18, color: '#fbbf24', size: 0.085 });
+          addWorldBulletHole(bhX, bhY, hz, nx, ny, nz, holeSize);
+          if (broadcastOnline && onlineState.enabled) sendNet({ type: 'hole', k: 'w', x: bhX, y: bhY, z: hz, nx, ny, nz, s: holeSize });
+        }
+        return;
+      }
+      t += 0.22;
+    }
+  }
   function fireWeapon() {
     if (match.startCountdown > 0) { showToast(`WEAPONS HOT IN ${Math.ceil(match.startCountdown)}s`, 0.6); return; }
     if (state !== 'playing' || player.reloading || player.fireCd > 0 || player.mantling || player.climbingLadder) return;
@@ -4314,11 +5233,149 @@
       const dirX = Math.cos(rayAngle), dirY = Math.sin(rayAngle);
       // True 3D pitched spark check (doesn't clip shots aimed UP/DOWN at ladder tops & roofs!)
       const pitchTan = Math.tan(player.pitch || 0);
+      const rayEyeZ = player.z + (player.crouching ? 0.42 : 0.65);
       let t = 0.12;
       while (t < Math.min(w.range, 28)) {
         const rx = player.x + dirX * t, ry = player.y + dirY * t;
-        const rz = player.z + 0.65 + pitchTan * t;
-        if (rz < 0 || heightAt(rx, ry) > rz || hitsSolidProp(rx, ry, rz, 0.04)) { worldSparks.push({ x: rx - dirX*0.08, y: ry - dirY*0.08, z: Math.max(0.05, rz), life: 0.22, maxLife: 0.22, color: '#fbbf24', size: 0.11 }); break; }
+        const rz = rayEyeZ + pitchTan * t;
+        // Shooting through any intact window shatters it PERMANENTLY for the round & lets the bullet pass through!
+        if (map && map.mesh && map.mesh.windows) {
+          for (let wi = 0; wi < map.mesh.windows.length; wi++) {
+            const win = map.mesh.windows[wi];
+            if (win.broken) continue;
+            if (rz >= win.wz0 - 0.04 && rz <= win.wz1 + 0.04) {
+              const wx = rx - win.mx, wy = ry - win.my;
+              const along = wx * win.dx + wy * win.dy;
+              const perp = Math.abs(wx * win.nx + wy * win.ny);
+              if (Math.abs(along) <= win.halfW + 0.04 && perp < 0.14) {
+                win.broken = true;
+                AudioFX.glassBreak();
+                for (let sg = 0; sg < 10; sg++) {
+                  worldSparks.push({
+                    x: win.mx + win.dx * (Math.random() - 0.5) * win.halfW * 1.4,
+                    y: win.my + win.dy * (Math.random() - 0.5) * win.halfW * 1.4,
+                    z: win.wz0 + Math.random() * (win.wz1 - win.wz0),
+                    life: 0.36 + Math.random() * 0.22, maxLife: 0.55,
+                    color: sg % 2 === 0 ? '#e0f2fe' : '#bae6fd', size: 0.09 + Math.random() * 0.07
+                  });
+                }
+                break;
+              }
+            }
+          }
+        }
+        // Exact rotated 3D swinging door leaf hit check — doors take bullet holes that SWING WITH THE DOOR!
+        let hitDoor = null, hitDoorU = 0, hitDoorSide = 1;
+        if (map && map.mesh && map.mesh.doors && rz >= 0.01 && rz <= 1.68) {
+          for (let di = 0; di < map.mesh.doors.length; di++) {
+            const dr = map.mesh.doors[di];
+            if (rz < dr.z0 || rz > dr.z1) continue;
+            const ang = dr.baseAngle + dr.swingSign * dr.openAmt * 1.54;
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            const relX = rx - dr.hingeX, relY = ry - dr.hingeY;
+            const lx = relX * ca + relY * sa;
+            const ly = -relX * sa + relY * ca;
+            if (lx >= 0.02 && lx <= dr.width - 0.02 && Math.abs(ly) <= 0.105) {
+              const pRelX = (rx - dirX * 0.18) - dr.hingeX, pRelY = (ry - dirY * 0.18) - dr.hingeY;
+              const pLy = -pRelX * sa + pRelY * ca;
+              hitDoor = dr;
+              hitDoorU = lx;
+              hitDoorSide = pLy >= 0 ? 1 : -1;
+              break;
+            }
+          }
+        }
+        if (hitDoor) {
+          const dAng = hitDoor.baseAngle + hitDoor.swingSign * hitDoor.openAmt * 1.54;
+          const ca = Math.cos(dAng), sa = Math.sin(dAng);
+          const sLy = hitDoorSide * 0.046;
+          const sx = hitDoor.hingeX + hitDoorU * ca - sLy * sa;
+          const sy = hitDoor.hingeY + hitDoorU * sa + sLy * ca;
+          worldSparks.push({ x: sx, y: sy, z: Math.max(0.05, rz), life: 0.20, maxLife: 0.20, color: '#fbbf24', size: 0.09 });
+          if (map && map.palette !== 'neon') {
+            if (!hitDoor.holes) hitDoor.holes = [];
+            const holeSize = w.sfx === 'sniper' ? 0.082 : (w.sfx === 'shotgun' ? 0.044 : (w.sfx === 'ak' ? 0.064 : 0.054));
+            hitDoor.holes.push({ u: hitDoorU, z: Math.max(0.05, Math.min(hitDoor.z1 - 0.05, rz)), side: hitDoorSide, size: holeSize });
+            if (hitDoor.holes.length > 24) hitDoor.holes.shift();
+            if (onlineState.enabled) sendNet({ type: 'hole', k: 'd', di: map.mesh.doors.indexOf(hitDoor), u: hitDoorU, z: Math.max(0.05, Math.min(hitDoor.z1 - 0.05, rz)), side: hitDoorSide, s: holeSize });
+          }
+          break;
+        }
+        const hitProp = hitsSolidProp(rx, ry, rz, 0.04);
+        const hitGround = rz < 0;
+        const hitWall = heightAt(rx, ry) > rz;
+        if (hitGround || hitWall || hitProp) {
+          let tLo = Math.max(0.05, t - 0.18), tHi = t;
+          for (let bi = 0; bi < 6; bi++) {
+            const tm = (tLo + tHi) * 0.5;
+            const mx = player.x + dirX * tm, my = player.y + dirY * tm, mz = rayEyeZ + pitchTan * tm;
+            if (mz < 0 || heightAt(mx, my) > mz || hitsSolidProp(mx, my, mz, 0.04)) tHi = tm; else tLo = tm;
+          }
+          const hx = player.x + dirX * tLo, hy = player.y + dirY * tLo, hz = rayEyeZ + pitchTan * tLo;
+          const ix = player.x + dirX * tHi, iy = player.y + dirY * tHi, iz = rayEyeZ + pitchTan * tHi;
+          const sparkIdx = worldSparks.length;
+          worldSparks.push({ x: hx, y: hy, z: Math.max(0.05, hz), life: 0.20, maxLife: 0.20, color: '#fbbf24', size: 0.095 });
+          if (map && map.palette !== 'neon') {
+            let nx = 0, ny = 0, nz = 1;
+            if (hitGround || iz <= 0.025) {
+              nx = 0; ny = 0; nz = 1;
+            } else if (hitProp && map.mesh && map.mesh.solidProps) {
+              let bestD = 999;
+              for (let pi = 0; pi < map.mesh.solidProps.length; pi++) {
+                const sp = map.mesh.solidProps[pi];
+                if (ix >= sp.x0 - 0.08 && ix <= sp.x1 + 0.08 && iy >= sp.y0 - 0.08 && iy <= sp.y1 + 0.08 && iz >= sp.z0 - 0.08 && iz <= sp.z1 + 0.08) {
+                  const faces = [
+                    [Math.abs(ix - sp.x0), -1, 0, 0], [Math.abs(ix - sp.x1), 1, 0, 0],
+                    [Math.abs(iy - sp.y0), 0, -1, 0], [Math.abs(iy - sp.y1), 0, 1, 0],
+                    [Math.abs(iz - sp.z0), 0, 0, -1], [Math.abs(iz - sp.z1), 0, 0, 1]
+                  ];
+                  for (const [dVal, fnx, fny, fnz] of faces) {
+                    if (dVal < bestD) { bestD = dVal; nx = fnx; ny = fny; nz = fnz; }
+                  }
+                  break;
+                }
+              }
+            } else {
+              const prevH = heightAt(hx, hy);
+              if (hz > prevH + 0.02 && iz <= heightAt(ix, iy) + 0.03 && pitchTan < -0.15) {
+                nx = 0; ny = 0; nz = 1;
+              } else {
+                const dxF = ix - Math.floor(ix), dyF = iy - Math.floor(iy);
+                const dW = dxF, dE = 1 - dxF, dN = dyF, dS = 1 - dyF;
+                const mSide = Math.min(dW, dE, dN, dS);
+                if (mSide === dW) { nx = -1; ny = 0; nz = 0; }
+                else if (mSide === dE) { nx = 1; ny = 0; nz = 0; }
+                else if (mSide === dN) { nx = 0; ny = -1; nz = 0; }
+                else { nx = 0; ny = 1; nz = 0; }
+              }
+            }
+            let onWin = false;
+            if (map.mesh && map.mesh.windows) {
+              for (let wi = 0; wi < map.mesh.windows.length; wi++) {
+                const wn = map.mesh.windows[wi];
+                if (hz >= wn.wz0 - 0.05 && hz <= wn.wz1 + 0.05) {
+                  const wx = hx - wn.mx, wy = hy - wn.my;
+                  if (Math.abs(wx * wn.dx + wy * wn.dy) <= wn.halfW + 0.05 && Math.abs(wx * wn.nx + wy * wn.ny) < 0.22) { onWin = true; break; }
+                }
+              }
+            }
+            if (!onWin) {
+              let bhX = hx, bhY = hy;
+              const hitR = Math.floor(iy), hitC = Math.floor(ix);
+              const isHouseWall = map.roofs && map.roofs[hitR] && map.roofs[hitR][hitC] && map.heights[hitR] && map.heights[hitR][hitC] > 0.5 && map.grid[hitR] && map.grid[hitR][hitC] !== 5 && map.grid[hitR][hitC] !== 7;
+              if (isHouseWall && Math.abs(nz) < 0.5) {
+                if (ny !== 0) bhY = hitR + 0.5 + ny * 0.12;
+                else if (nx !== 0) bhX = hitC + 0.5 + nx * 0.12;
+              }
+              const holeSize = w.sfx === 'sniper' ? 0.082 : (w.sfx === 'shotgun' ? 0.044 : (w.sfx === 'ak' ? 0.064 : 0.054));
+              bulletHoles.push({ x: bhX, y: bhY, z: Math.max(0.02, hz), nx, ny, nz, size: holeSize });
+              if (worldSparks[sparkIdx]) { worldSparks[sparkIdx].x = bhX + nx * 0.04; worldSparks[sparkIdx].y = bhY + ny * 0.04; }
+              if (bulletHoles.length > 220) bulletHoles.shift();
+              if (onlineState.enabled) sendNet({ type: 'hole', k: 'w', x: bhX, y: bhY, z: Math.max(0.02, hz), nx, ny, nz, s: holeSize });
+            }
+          }
+          break;
+        }
         t += 0.18;
       }
       let closest = null, closestDist = w.range, hs = false;
@@ -4327,8 +5384,8 @@
         const vx = b.x - player.x, vy = b.y - player.y, proj = vx*dirX + vy*dirY;
         if (proj <= 0.1 || proj >= closestDist) continue;
         const perp = Math.abs(vx*(-dirY) + vy*dirX);
-        const aimZ = player.z + 0.65 + pitchTan * proj;
-        if (perp < 0.32 && Math.abs(aimZ - ((b.z || 0) + 0.62)) < 0.92 && hasLineOfSight(player.x, player.y, player.z, b.x, b.y, b.z)) { closest = b; closestDist = proj; hs = perp < 0.13 && Math.abs(aimZ - ((b.z || 0) + 0.98)) < 0.28; }
+        const aimZ = rayEyeZ + pitchTan * proj;
+        if (perp < 0.32 && Math.abs(aimZ - ((b.z || 0) + 0.62)) < 0.92 && hasRawLOS(player.x, player.y, rayEyeZ, b.x, b.y, (b.z || 0) + 0.65)) { closest = b; closestDist = proj; hs = perp < 0.13 && Math.abs(aimZ - ((b.z || 0) + 0.98)) < 0.28; }
       }
       let closestPeer = null, closestPeerId = null, peerHs = false;
       if (onlineState.enabled) {
@@ -4340,7 +5397,8 @@
           const vx = pr.x - player.x, vy = pr.y - player.y, proj = vx*dirX + vy*dirY;
           if (proj <= 0.1 || proj >= closestDist) continue;
           const perp = Math.abs(vx*(-dirY) + vy*dirX);
-          if (perp < 0.36 && hasLineOfSight(player.x, player.y, player.z, pr.x, pr.y, pr.z || 0)) { closestPeer = pr; closestPeerId = pid; closest = null; closestDist = proj; peerHs = perp < 0.14; }
+          const pAimZ = rayEyeZ + pitchTan * proj;
+          if (perp < 0.36 && Math.abs(pAimZ - ((pr.z || 0) + 0.62)) < 0.95 && hasRawLOS(player.x, player.y, rayEyeZ, pr.x, pr.y, (pr.z || 0) + 0.65)) { closestPeer = pr; closestPeerId = pid; closest = null; closestDist = proj; peerHs = perp < 0.14 && Math.abs(pAimZ - ((pr.z || 0) + 0.98)) < 0.28; }
         }
       }
       if (closestPeer) {
@@ -4716,12 +5774,33 @@
     }
 
     player.crouchAmt += ((player.crouching?1:0)-player.crouchAmt)*Math.min(1,dt*13);
+    // Smooth hinged door animations & bot auto-open
+    let nearbyDoor = null, bestDoorDist = 2.6;
+    if (map && map.mesh && map.mesh.doors) {
+      for (const dr of map.mesh.doors) {
+        if (!dr.open && dr.targetAmt < 0.5) {
+          for (let bi = 0; bi < bots.length; bi++) {
+            const b = bots[bi];
+            if (b && b.alive !== false && Math.hypot(b.x - dr.cx, b.y - dr.cy) < 1.28) {
+              dr.open = true; dr.targetAmt = 1; break;
+            }
+          }
+        }
+        dr.openAmt += (dr.targetAmt - dr.openAmt) * Math.min(1, dt * 8.5);
+        const dd = Math.hypot(player.x - dr.cx, player.y - dr.cy);
+        if (dd < bestDoorDist && Math.abs((player.z || 0) - dr.z0) < 1.4) { bestDoorDist = dd; nearbyDoor = dr; }
+      }
+    }
+    window._nearbyDoor = nearbyDoor;
     nearbyLadder = (player.climbingLadder || player.mantling) ? null : findNearbyLadder();
     canMantleTarget = (player.climbingLadder || player.mantling) ? null : findMantleTarget();
-    contextPrompt.classList.toggle('show', Boolean(nearbyLadder || canMantleTarget));
+    contextPrompt.classList.toggle('show', Boolean(nearbyLadder || nearbyDoor || canMantleTarget));
     if (nearbyLadder) contextPrompt.textContent = nearbyLadder.dir === 'down'
       ? `[□ / E] CLIMB DOWN LADDER`
       : `[□ / E] CLIMB TOWER LADDER (${nearbyLadder.topZ.toFixed(1)}m)`;
+    else if (nearbyDoor) contextPrompt.textContent = nearbyDoor.open
+      ? `[□ / E] CLOSE DOOR`
+      : `[□ / E] OPEN DOOR`;
     else if (canMantleTarget) contextPrompt.textContent = `DOUBLE-TAP [✕ / SPACE] CLIMB ONTO (${canMantleTarget.z.toFixed(1)}m)`;
 
     // --- Capture the Flag Logic ---
@@ -5116,12 +6195,21 @@
             const roleAcc = b.role === 'def' ? 1.22 : 0.98;
             const hitProb = Math.min(0.92, skill.accuracy * roleAcc * Math.max(0.22, 1 - dist / (b.weapon.range * 1.18)));
             const dmg = Math.round(b.weapon.damage * Math.max(0.5, 1 - (dist/b.weapon.range)*0.35));
-            if (Math.random() < hitProb && hasLineOfSight(b.x, b.y, b.z, target.x, target.y, target.z || 0)) {
+            const botHitLos = hasLineOfSight(b.x, b.y, b.z, target.x, target.y, target.z || 0);
+            if (Math.random() < hitProb && botHitLos) {
               if (target === player) damagePlayer(dmg, b.x, b.y, { id: b.id, name: b.name, isRealPeer: false });
               else {
                 target.hp -= dmg; target.hitFlash = 0.14;
                 if (target.hp <= 0) killBot(target, b.name, b.weapon.id.toUpperCase(), false);
               }
+            } else {
+              // Missed shot or blocked by cover/door: trace bullet into walls, props, or swinging doors!
+              const spreadA = (Math.random() - 0.5) * 0.24;
+              const aimA = b.angle + spreadA;
+              const bz0 = (b.z || 0) + 0.65;
+              const tz0 = (target.z || 0) + 0.62 + (Math.random() - 0.5) * 0.55;
+              const bPitchTan = (tz0 - bz0) / Math.max(1.2, dist);
+              traceBulletHoleRay(b.x, b.y, bz0, Math.cos(aimA), Math.sin(aimA), bPitchTan, Math.min(b.weapon.range, 26), b.weapon.sfx, false);
             }
           }
         }
@@ -5345,7 +6433,38 @@
           });
         }
       }
+      if (BZGL.renderWindowMagnifiers) BZGL.renderWindowMagnifiers(map, [player.x, player.y, eyeZ], [fx, fy, fz], [rx, ry, 0], [ux, uy, uz], focal, W, H, shakeX, shakeY, bobY);
       BZGL.renderActors(glActors, player.team || 'blue');
+      if (BZGL.renderDoors) BZGL.renderDoors(map);
+      if (BZGL.renderBulletHoles) {
+        let allHoles = bulletHoles;
+        if (map && map.mesh && map.mesh.doors) {
+          let doorHoles = null;
+          for (let di = 0; di < map.mesh.doors.length; di++) {
+            const d = map.mesh.doors[di];
+            if (!d.holes || d.holes.length === 0) continue;
+            if (!doorHoles) doorHoles = bulletHoles.slice();
+            const ang = d.baseAngle + d.swingSign * d.openAmt * 1.54;
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            for (let hi = 0; hi < d.holes.length; hi++) {
+              const dh = d.holes[hi];
+              const lx = dh.u, ly = dh.side * 0.044;
+              doorHoles.push({
+                x: d.hingeX + lx * ca - ly * sa,
+                y: d.hingeY + lx * sa + ly * ca,
+                z: dh.z,
+                nx: -sa * dh.side,
+                ny: ca * dh.side,
+                nz: 0,
+                size: dh.size
+              });
+            }
+          }
+          if (doorHoles) allHoles = doorHoles;
+        }
+        BZGL.renderBulletHoles(allHoles);
+      }
+      if (BZGL.renderWindows) BZGL.renderWindows(map);
       // Transparent overlay canvas so the GPU-accelerated WebGL 3D world & 3D operators shine straight through!
       ctx.clearRect(0, 0, W, H);
     } else {
@@ -5653,7 +6772,7 @@
       const t = 1 - player.meleeAnim/0.24; ctx.save(); ctx.strokeStyle=`rgba(226,232,240,${1-t})`; ctx.lineWidth=10*(1-t*0.5); ctx.lineCap='round';
       ctx.beginPath(); ctx.moveTo(W*(0.28+t*0.1),H*(0.72-t*0.22)); ctx.lineTo(W*(0.72-t*0.08),H*(0.28+t*0.26)); ctx.stroke(); ctx.restore();
     }
-    crosshair.style.opacity = (state==='playing' && !(w.scope&&player.adsAmt>0.72)) ? String(1-player.adsAmt*0.65) : '0';
+    crosshair.style.opacity = (state==='playing' && player.adsAmt < 0.42) ? String(Math.max(0, 1 - player.adsAmt * 2.4)) : '0';
     if (state === 'playing') drawMinimap();
   }
 
@@ -6264,13 +7383,14 @@
     const swayAmt = (1 - ads * 0.82) * (0.0022 + moveSpd * 0.0065);
     const swayX = Math.sin(swayT * 2.1) * swayAmt;
     const swayY = Math.abs(Math.cos(swayT * 2.1)) * swayAmt * 0.85;
-    const baseOffX = (0.205 * (1 - ads)) + rec * 0.012 + swayX;
-    const baseOffY = (-0.155 * (1 - ads) + (-0.095 * ads)) - (bobY * 0.0016) - rec * 0.018 - rel - md - swayY;
+    const adsYTarget = w.viewmodel === 'pistol' ? -0.032 : (w.viewmodel === 'shotgun' ? -0.044 : (w.viewmodel === 'smg' ? -0.074 : (w.viewmodel === 'ak' ? -0.077 : -0.0805)));
+    const baseOffX = (0.205 * (1 - ads)) + rec * 0.008 * (1 - ads * 0.6) + swayX;
+    const baseOffY = (-0.155 * (1 - ads) + (adsYTarget * ads)) - (bobY * 0.0016) - rec * 0.018 - rel - md - swayY;
     const baseOffZ = 0.06 - rec * 0.075;
 
     // Slight inward yaw so the barrel points straight toward the center crosshair/enemy!
     const relWave = player.reloading ? Math.sin(player.reloadTimer * 3.8) * 0.5 + 0.5 : 0;
-    const yaw = -0.105 * (1 - ads) + slideTilt * 0.4 + relWave * 0.18;
+    const yaw = -0.105 * (1 - ads) - 0.018 * ads + slideTilt * 0.4 + relWave * 0.18;
     const pitch = 0.025 * (1 - ads) + rec * 0.14 - relWave * 0.24;
     const roll = slideTilt + relWave * 0.42;
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -6382,6 +7502,26 @@
       const r = Math.max(1.5, (rad / cp3[2]) * focalVM);
       faces.push({ isCircle: true, x: sp[0], y: sp[1], r, z: cp3[2] - 0.002, col: fill, glow });
     };
+    const scope3DLine = (pts3, col, lw = 1.6, glow = null, close = false) => {
+      const cp = pts3.map(p => toCam(p[0], p[1], p[2]));
+      const zAvg = cp.reduce((s, p) => s + p[2], 0) / cp.length;
+      if (zAvg < 0.08) return;
+      faces.push({ isLine3D: true, pts: cp.map(proj), z: zAvg - 0.004, col, lw, glow, close });
+    };
+    const scope3DGlass = (pts3, col) => {
+      const cp = pts3.map(p => toCam(p[0], p[1], p[2]));
+      const zAvg = cp.reduce((s, p) => s + p[2], 0) / cp.length;
+      if (zAvg < 0.08) return;
+      faces.push({ pts: cp.map(proj), z: zAvg - 0.001, col, strokeCol: 'rgba(186,230,253,0.22)' });
+    };
+    const scope3DRing = (cx, cy, z, rx, ry, col, lw = 1.4, glow = null, segs = 20) => {
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z]);
+      }
+      scope3DLine(pts, col, lw, glow, true);
+    };
 
     const col = w.color || '#334155';
     const acc = w.accent || '#64748b';
@@ -6408,11 +7548,37 @@
         const rz = 0.26 + i * 0.034;
         box3D(-0.018, 0.046, rz, 0.018, 0.054, rz + 0.018, '#0b0f14', '#475569', null);
       }
-      // Holographic red-dot optic facing player's eye
-      box3D(-0.026, 0.052, 0.27, 0.026, 0.098, 0.34, '#0f172a', '#334155');
-      // Glowing tinted optic window & crisp center red dot
-      box3D(-0.020, 0.059, 0.268, 0.020, 0.091, 0.273, '#0284c7', '#38bdf8', 'rgba(56,189,248,0.5)');
-      drawDot(0, 0.075, 0.265, 0.0045, '#ef4444', '#ef4444');
+      // Fully attached TRUE 3D scope: moves, sways, kicks & faces the exact slight 3D angle of the gun in BOTH hip-fire & ADS!
+      if (isAK) {
+        // AK-47 Kobra Reflex: smooth wrap-around steel hood + dovetail saddle + clear glass + 3D red chevron reticle!
+        box3D(-0.028, 0.038, 0.255, 0.028, 0.058, 0.362, shadeHex(col, 0.90), shadeHex(col, 1.14)); // flared rail saddle
+        box3D(-0.033, 0.024, 0.285, -0.025, 0.052, 0.345, '#1f2937', shadeHex(acc, 0.85));         // side dovetail arm
+        box3D(-0.028, 0.056, 0.264, -0.019, 0.102, 0.352, col, shadeHex(col, 1.16));               // left wrap cheek
+        box3D(0.019, 0.056, 0.264, 0.028, 0.102, 0.352, col, shadeHex(col, 1.16));                 // right wrap cheek
+        box3D(-0.030, 0.095, 0.262, 0.030, 0.106, 0.354, shadeHex(col, 1.14), shadeHex(col, 1.30));// smooth outer hood cap
+        cyl3DZ(0.030, 0.072, 0.295, 0.322, 0.0075, 0.0075, '#475569', 8);                          // windage turret knob
+        // Clear glass window + 3D Red Chevron (^) reticle locked straight onto the gun's optic plane!
+        scope3DGlass([[-0.019,0.058,0.285],[0.019,0.058,0.285],[0.019,0.095,0.285],[-0.019,0.095,0.285]], 'rgba(254,243,199,0.09)');
+        scope3DLine([[-0.007,0.070,0.280],[0,0.077,0.280],[0.007,0.070,0.280]], '#ff2a2a', 2.0, '#ef4444');
+        drawDot(0, 0.077, 0.279, 0.0018, '#ff2a2a', '#ef4444');
+      } else {
+        // M4A1 & SCAR-H EOTech Holo: armored wrap-around shroud + flared Picatinny riser + clear glass + 3D Circle-Dot reticle!
+        box3D(-0.034, 0.040, 0.256, 0.034, 0.062, 0.370, shadeHex(col, 0.92), shadeHex(col, 1.16)); // lower Picatinny saddle
+        box3D(-0.038, 0.046, 0.278, -0.031, 0.058, 0.295, '#64748b', '#94a3b8');                   // front clamp bolt
+        box3D(-0.038, 0.046, 0.330, -0.031, 0.058, 0.347, '#64748b', '#94a3b8');                   // rear clamp bolt
+        box3D(-0.035, 0.058, 0.262, -0.025, 0.108, 0.364, col, shadeHex(col, 1.22));               // left armored shroud
+        box3D(0.025, 0.058, 0.262, 0.035, 0.108, 0.364, col, shadeHex(col, 1.22));                 // right armored shroud
+        box3D(-0.036, 0.099, 0.260, 0.036, 0.111, 0.366, shadeHex(col, 1.14), shadeHex(col, 1.32));// top wrap hood
+        cyl3DZ(0.037, 0.072, 0.285, 0.352, 0.010, 0.010, shadeHex(col, 0.88), 8);                  // right battery turret
+        // Clear glass lens + 3D EOTech Circle-Dot reticle locked straight onto the gun's optic plane!
+        scope3DGlass([[-0.025,0.062,0.285],[0.025,0.062,0.285],[0.025,0.099,0.285],[-0.025,0.099,0.285]], 'rgba(186,230,253,0.09)');
+        scope3DRing(0, 0.0805, 0.280, 0.0095, 0.0095, '#ff2a2a', 1.4, '#ef4444', 18);
+        scope3DLine([[0.0095,0.0805,0.280],[0.013,0.0805,0.280]], '#ff2a2a', 1.4, '#ef4444');
+        scope3DLine([[-0.0095,0.0805,0.280],[-0.013,0.0805,0.280]], '#ff2a2a', 1.4, '#ef4444');
+        scope3DLine([[0,0.090,0.280],[0,0.0935,0.280]], '#ff2a2a', 1.4, '#ef4444');
+        scope3DLine([[0,0.071,0.280],[0,0.0675,0.280]], '#ff2a2a', 1.4, '#ef4444');
+        drawDot(0, 0.0805, 0.279, 0.0020, '#ff2a2a', '#ef4444');
+      }
       // Vented handguard (wood grain on AK, tactical anodized on M4/SCAR)
       box3D(-0.030, -0.018, 0.49, 0.030, 0.040, 0.72, hgCol, shadeHex(hgCol, 1.12));
       // Vent slots along left side
@@ -6430,7 +7596,9 @@
       cyl3DZ(0, 0.020, 0.85, 0.91, 0.0165, 0.0165, darkMetal, 10);
       // Gloved firing hand & forward support hand
       box3D(-0.030, -0.105, 0.23, 0.038, -0.020, 0.34, glove, gloveTrim);
+      cyl3DZ(0.048, -0.132, -0.10, 0.24, 0.039, 0.029, '#2f3d32', 8);
       box3D(-0.042, -0.082, 0.52, 0.022, -0.006, 0.65, glove, gloveTrim);
+      cyl3DZ(-0.060, -0.122, 0.18, 0.54, 0.035, 0.027, '#2f3d32', 8);
       muzzleTip = [0, 0.020, 0.93];
     } else if (w.viewmodel === 'smg') {
       box3D(-0.032, -0.026, 0.22, 0.032, 0.044, 0.48, col, shadeHex(col, 1.15));
@@ -6439,12 +7607,35 @@
         const rz = 0.27 + i * 0.042;
         box3D(-0.016, 0.044, rz, 0.016, 0.052, rz + 0.022, '#0b0f14', '#475569', null);
       }
-      box3D(-0.020, 0.050, 0.29, 0.020, 0.082, 0.36, '#0f172a', '#334155');
-      drawDot(0, 0.066, 0.286, 0.004, '#38bdf8', '#38bdf8');
+      // Fully attached TRUE 3D Micro Red-Dot: moves, sways, kicks & faces the exact slight 3D angle of the SMG!
+      box3D(-0.024, 0.038, 0.282, 0.024, 0.058, 0.368, shadeHex(col, 0.90), shadeHex(col, 1.18)); // flared mount saddle
+      // Build hollow round wrap-around bezel collar from 12 thick segments so you see straight through the clear glass!
+      {
+        const sSegs = 12, rIn = 0.0165, rOut = 0.0235, zA = 0.286, zB = 0.366, cyO = 0.074;
+        for (let si = 0; si < sSegs; si++) {
+          const a0 = (si / sSegs) * Math.PI * 2, a1 = ((si + 1) / sSegs) * Math.PI * 2, am = (a0 + a1) * 0.5;
+          const x0 = Math.cos(a0), y0 = Math.sin(a0), x1 = Math.cos(a1), y1 = Math.sin(a1);
+          const sh = 0.72 + 0.45 * Math.max(0, Math.sin(am) * 0.8 + Math.cos(am) * -0.4);
+          const cCol = shadeHex(col, sh);
+          faces.push({ pts: [proj(toCam(x0*rOut,cyO+y0*rOut,zA)), proj(toCam(x1*rOut,cyO+y1*rOut,zA)), proj(toCam(x1*rOut,cyO+y1*rOut,zB)), proj(toCam(x0*rOut,cyO+y0*rOut,zB))], z: toCam(Math.cos(am)*rOut,cyO+Math.sin(am)*rOut,(zA+zB)*0.5)[2], col: cCol, strokeCol: null });
+          faces.push({ pts: [proj(toCam(x0*rIn,cyO+y0*rIn,zA)), proj(toCam(x1*rIn,cyO+y1*rIn,zA)), proj(toCam(x1*rOut,cyO+y1*rOut,zA)), proj(toCam(x0*rOut,cyO+y0*rOut,zA))], z: toCam(Math.cos(am)*rIn,cyO+Math.sin(am)*rIn,zA)[2], col: shadeHex(col, sh * 1.15), strokeCol: null });
+        }
+        // Clear circular glass tint + 3D tiny red plus (+) reticle locked right onto the SMG optic plane!
+        const gPts = [];
+        for (let si = 0; si < sSegs; si++) { const a = (si / sSegs) * Math.PI * 2; gPts.push([Math.cos(a)*rIn, cyO+Math.sin(a)*rIn, 0.292]); }
+        scope3DGlass(gPts, 'rgba(186,230,253,0.10)');
+        scope3DLine([[-0.006,cyO,0.289],[0.006,cyO,0.289]], '#ff2a2a', 1.6, '#ef4444');
+        scope3DLine([[0,cyO-0.006,0.289],[0,cyO+0.006,0.289]], '#ff2a2a', 1.6, '#ef4444');
+        drawDot(0, cyO, 0.288, 0.0014, '#ffffff', '#ef4444');
+      }
+      box3D(-0.006, 0.094, 0.312, 0.006, 0.104, 0.338, '#475569', '#94a3b8'); // top elevation turret cap
+      box3D(0.020, 0.068, 0.312, 0.030, 0.080, 0.338, '#475569', '#94a3b8');  // right windage turret cap
       box3D(-0.026, -0.016, 0.48, 0.026, 0.036, 0.64, acc);
       cyl3DZ(0, 0.016, 0.63, 0.78, 0.015, 0.014, darkMetal, 10);
       box3D(-0.028, -0.098, 0.24, 0.034, -0.018, 0.34, glove, gloveTrim);
+      cyl3DZ(0.044, -0.126, -0.08, 0.25, 0.036, 0.027, '#2f3d32', 8);
       box3D(-0.034, -0.088, 0.50, 0.020, -0.014, 0.60, glove, gloveTrim);
+      cyl3DZ(-0.056, -0.120, 0.18, 0.51, 0.033, 0.025, '#2f3d32', 8);
       muzzleTip = [0, 0.016, 0.80];
     } else if (w.viewmodel === 'shotgun') {
       box3D(-0.036, -0.024, 0.20, 0.036, 0.046, 0.48, col, shadeHex(col, 1.15));
@@ -6453,18 +7644,28 @@
       // Round smooth heavy top barrel + lower round magazine tube
       cyl3DZ(0, 0.027, 0.46, 0.90, 0.0165, 0.0155, steel, 10);
       cyl3DZ(0, -0.005, 0.46, 0.82, 0.0135, 0.0130, darkMetal, 10);
-      // Glowing brass bead front sight
-      drawDot(0, 0.046, 0.88, 0.0045, '#fbbf24', '#f59e0b');
+      // Physically attached rear ghost-ring ears + glowing brass bead front sight right on the barrel!
+      box3D(-0.022, 0.045, 0.22, -0.011, 0.060, 0.25, '#111827', '#475569');
+      box3D(0.011, 0.045, 0.22, 0.022, 0.060, 0.25, '#111827', '#475569');
+      drawDot(0, 0.046, 0.88, 0.0048, '#fbbf24', '#f59e0b');
+      // Realistic hands + tapered forearm sleeves
       box3D(-0.030, -0.105, 0.22, 0.036, -0.018, 0.34, glove, gloveTrim);
+      cyl3DZ(0.048, -0.135, -0.12, 0.24, 0.040, 0.030, '#2f3d32', 8);
       box3D(-0.042, -0.085, 0.52, 0.032, -0.008, 0.65, glove, gloveTrim);
+      cyl3DZ(-0.062, -0.125, 0.16, 0.54, 0.036, 0.028, '#2f3d32', 8);
       muzzleTip = [0, 0.027, 0.92];
     } else if (w.viewmodel === 'sniper') {
       box3D(-0.030, -0.024, 0.16, 0.030, 0.042, 0.56, col, shadeHex(col, 1.12));
       box3D(-0.016, -0.115, 0.38, 0.016, -0.022, 0.46, darkMetal);
-      // Tall telescopic sniper optic housing + rings
-      box3D(-0.018, 0.042, 0.29, 0.018, 0.064, 0.33, darkMetal);
-      box3D(-0.018, 0.042, 0.45, 0.018, 0.064, 0.49, darkMetal);
-      cyl3DZ(0, 0.082, 0.23, 0.56, 0.026, 0.030, '#0f172a', 12);
+      // Smooth wrapped telescopic sniper scope with full-wrap twin mounting rings + integrated base & turret caps!
+      box3D(-0.024, 0.036, 0.275, 0.024, 0.054, 0.505, shadeHex(col, 0.90), shadeHex(col, 1.15)); // full rail bridge
+      cyl3DZ(0, 0.082, 0.23, 0.56, 0.026, 0.031, col, 14);                                        // body-matched scope tube
+      cyl3DZ(0, 0.082, 0.285, 0.335, 0.0315, 0.0315, '#1e293b', 12);                              // rear full-wrap ring
+      cyl3DZ(0, 0.082, 0.445, 0.495, 0.0325, 0.0325, '#1e293b', 12);                              // front full-wrap ring
+      box3D(-0.020, 0.048, 0.288, 0.020, 0.072, 0.332, '#1e293b', '#475569');                     // rear ring pedestal
+      box3D(-0.020, 0.048, 0.448, 0.020, 0.072, 0.492, '#1e293b', '#475569');                     // front ring pedestal
+      box3D(-0.009, 0.106, 0.372, 0.009, 0.122, 0.408, '#334155', '#64748b');                     // elevation turret
+      box3D(0.025, 0.073, 0.372, 0.040, 0.091, 0.408, '#334155', '#64748b');                      // windage turret
       // Glossy blue ocular glass lens facing player
       drawDot(0, 0.082, 0.226, 0.020, '#0284c7', '#38bdf8');
       drawDot(-0.005, 0.087, 0.224, 0.006, 'rgba(255,255,255,0.82)');
@@ -6483,8 +7684,25 @@
       drawDot(-0.011, 0.032, 0.29, 0.0038, '#34d399', '#34d399');
       drawDot(0.011, 0.032, 0.29, 0.0038, '#34d399', '#34d399');
       drawDot(0, 0.032, 0.53, 0.0035, '#34d399', '#34d399');
-      // Gloved hands wrapping around grip
-      box3D(-0.026, -0.102, 0.26, 0.030, -0.018, 0.36, glove, gloveTrim);
+      // Crisp physical rear U-notch + glowing green tritium night sights physically attached to the slide!
+      box3D(-0.019, 0.028, 0.285, -0.007, 0.039, 0.305, '#111827', '#334155');
+      box3D(0.007, 0.028, 0.285, 0.019, 0.039, 0.305, '#111827', '#334155');
+      box3D(-0.004, 0.028, 0.515, 0.004, 0.040, 0.538, '#111827', '#334155');
+      // Realistic, live two-handed tactical pistol grip + forearms & sleeves rising into frame!
+      const skin = '#d1a382';
+      const sleeve = '#2f3d32';
+      // Right firing hand + thumb wrapped around grip
+      box3D(-0.024, -0.118, 0.25, 0.028, -0.016, 0.36, skin, '#c2906d');
+      box3D(-0.027, -0.068, 0.32, 0.026, -0.020, 0.37, glove, gloveTrim);
+      // Left support hand cupping cleanly under & around right hand (classic tactical two-hand grip!)
+      box3D(-0.034, -0.122, 0.24, -0.014, -0.018, 0.38, skin, '#be8c68');
+      box3D(-0.036, -0.088, 0.29, -0.012, -0.026, 0.39, glove, gloveTrim);
+      // Tapered live 3D right forearm & wrist + tactical cuff sleeve
+      cyl3DZ(0.048, -0.142, 0.02, 0.26, 0.034, 0.025, skin, 8);
+      cyl3DZ(0.066, -0.168, -0.18, 0.06, 0.044, 0.036, sleeve, 8);
+      // Tapered live 3D left support forearm & sleeve angled up to meet the grip
+      cyl3DZ(-0.056, -0.142, 0.02, 0.26, 0.032, 0.024, skin, 8);
+      cyl3DZ(-0.074, -0.168, -0.18, 0.06, 0.042, 0.035, sleeve, 8);
       muzzleTip = [0, 0.012, 0.56];
     }
 
@@ -6494,7 +7712,19 @@
     ctx.save();
     for (let i = 0; i < faces.length; i++) {
       const f = faces[i];
-      if (f.isCircle) {
+      if (f.isLine3D) {
+        ctx.strokeStyle = f.col;
+        ctx.lineWidth = f.lw || 1.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (f.glow) { ctx.shadowColor = f.glow; ctx.shadowBlur = 8; }
+        ctx.beginPath();
+        ctx.moveTo(f.pts[0][0], f.pts[0][1]);
+        for (let k = 1; k < f.pts.length; k++) ctx.lineTo(f.pts[k][0], f.pts[k][1]);
+        if (f.close) ctx.closePath();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      } else if (f.isCircle) {
         ctx.fillStyle = f.col;
         if (f.glow) { ctx.shadowColor = f.glow; ctx.shadowBlur = 10; }
         ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
@@ -6534,6 +7764,7 @@
       ctx.restore();
     }
     ctx.restore();
+
   }
 
   function drawMinimap() {
@@ -6667,7 +7898,12 @@
     if (e.code==='Space') { e.preventDefault(); tryJumpOrMantle(); }
     if (e.code==='KeyC'||e.code==='ControlLeft'||e.code==='ControlRight') { e.preventDefault(); toggleCrouchOrSlide(); }
     if (e.code==='KeyR') startReload(); if (e.code==='KeyQ') player.ads=!player.ads;
-    if (e.code==='KeyG') throwGrenade(); if (e.code==='KeyE') { if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder); else throwStun(); } if (e.code==='KeyV') meleeAttack();
+    if (e.code==='KeyG') throwGrenade(); if (e.code==='KeyE') {
+      if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder);
+      else if (window._nearbyDoor) {
+        const d = window._nearbyDoor; d.open = !d.open; d.targetAmt = d.open ? 1 : 0; AudioFX.doorToggle(d.open);
+      } else throwStun();
+    } if (e.code==='KeyV') meleeAttack();
     if (e.code==='KeyH' && nearbyAlly) toggleAllyFollow(nearbyAlly);
     if (e.code==='KeyF') activateKillstreak(); if (e.code==='Escape'||e.code==='KeyP') pauseGame();
     if (e.code==='BracketLeft'||e.code==='KeyZ') { e.preventDefault(); cycleWeapon(-1); }
@@ -7317,6 +8553,13 @@
         if (state === 'playing') showToast(`${pr.name || 'PLAYER'} ${pr.paused ? 'PAUSED (STANDING STILL)' : 'RESUMED!'}`, 1.4);
       }
       if (state === 'paused') updatePauseStatus();
+      return;
+    }
+    if (msg.type === 'hole') {
+      if (state === 'playing' && map && map.palette !== 'neon') {
+        if (msg.k === 'w') addWorldBulletHole(Number(msg.x), Number(msg.y), Number(msg.z), Number(msg.nx), Number(msg.ny), Number(msg.nz), Number(msg.s) || 0.054);
+        else if (msg.k === 'd') addDoorBulletHole(Number(msg.di), Number(msg.u), Number(msg.z), Number(msg.side), Number(msg.s) || 0.054);
+      }
       return;
     }
     if (msg.type === 'hit') {
