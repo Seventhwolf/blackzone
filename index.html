@@ -4278,9 +4278,10 @@
       gl.drawArrays(gl.TRIANGLES, 0, vv.length / 11);
     };
 
-    let boundBuf = null, extraBuf = null, extraBufMap = null, extraBufCount = 0;
+    let boundBuf = null, boundBufMap = null, boundVertCount = 0, extraBuf = null, extraBufMap = null, extraBufCount = 0;
     const renderBoundaryWall = (m) => {
       if (lost || !m || !m.invisibleBoundary) return;
+      if (boundBufMap !== m || !boundBuf) {
       const N = m.grid.length, H = m.boundaryHeight || 42.0;
       const bv = [];
       const pushQ = (x0,y0,z0, x1,y1,z1, x2,y2,z2, x3,y3,z3, nx,ny,nz, col) => {
@@ -4319,16 +4320,21 @@
         addPost(e0, i, pw, pc); addPost(e1, i, pw, pc);
       }
       if (!boundBuf) boundBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, boundBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bv), gl.STATIC_DRAW);
+      boundVertCount = bv.length / 11;
+      boundBufMap = m;
+      }
+      if (!boundVertCount) return;
       gl.useProgram(prog);
       gl.bindBuffer(gl.ARRAY_BUFFER, boundBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bv), gl.DYNAMIC_DRAW);
       const stride = 11 * 4;
       gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0);
       gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, stride, 3 * 4);
       gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, stride, 6 * 4);
       gl.enableVertexAttribArray(loc.aMeta); gl.vertexAttribPointer(loc.aMeta, 2, gl.FLOAT, false, stride, 9 * 4);
       gl.uniform1f(loc.uClipActive, 0.0);
-      gl.drawArrays(gl.TRIANGLES, 0, bv.length / 11);
+      gl.drawArrays(gl.TRIANGLES, 0, boundVertCount);
     };
 
     const renderNeighborhoodExtras = (m) => {
@@ -4446,7 +4452,10 @@
     }
     ctx.putImageData(img, 0, 0);
   }
+  let _lastTexPalette = null;
   function buildTextures(palette) {
+    if (_lastTexPalette === palette && textures[1]) return;
+    _lastTexPalette = palette;
     const p = palette === 'dust'
       ? { w1:'#b5966c', w1b:'#8a6f4b', w2:'#8f4e37', w2m:'#5c3123', w3:'#5e6858', w4:'#a88955', w7:'#8f8573' }
       : palette === 'yard'
@@ -5456,6 +5465,9 @@
       spawnTeam('red', Math.max(0, teamSz - redHumans), redHumans, map.spawnsRed);
       $('lbl-p1').textContent = 'BLUE'; $('lbl-mid').textContent = 'DOM 250'; $('lbl-p2').textContent = 'RED';
       showBanner(isOnlineMatch ? `ONLINE DOM 5v5 • FIRST TO 250` : 'DOMINATION 5v5 — FIRST TO 250 • HOLD A / B / C');
+    } else if (config.mode === 'kingdoms') {
+      $('lbl-p1').textContent = 'KINGDOMS'; $('lbl-mid').textContent = 'WARZONE'; $('lbl-p2').textContent = 'ALIVE';
+      showBanner('KINGDOMS WARZONE — LAST KINGDOM STANDING WINS');
     } else {
       spawnTeam('red', 6, 0, map.spawnsRed);
       $('lbl-p1').textContent = 'KILLS'; $('lbl-mid').textContent = 'WAVE 1/6'; $('lbl-p2').textContent = 'LEFT';
@@ -9213,7 +9225,9 @@
     $('proto-job-overlay').classList.add('hidden');
     if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
   });
+  let _protoDeploying = false;
   if ($('proto-job-deploy')) $('proto-job-deploy').addEventListener('click', () => {
+    if (_protoDeploying) return;
     if (!protoState.unlocked) { showToast('ENTER PASSCODE 6665 FIRST', 2.2); return; }
     const _gs = getProtoGateStatus();
     if (_gs.full) { showToast(`MATCH FULL (${_gs.maxCap}/${_gs.maxCap})`, 2.4); return; }
@@ -9222,14 +9236,34 @@
       startProto10sMatchmaking();
       return;
     }
-    closeAllDevOverlays();
-    config.mapKey = 'neighborhood';
-    config.mode = 'kingdoms';
-    if (typeof sendNet === 'function') {
-      sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
-      sendNet({ type: 'proto_start', mapKey: 'neighborhood', id: onlineState.myId });
-    }
-    startMatch();
+    _protoDeploying = true;
+    const _depBtn = $('proto-job-deploy');
+    if (_depBtn) { _depBtn.disabled = true; _depBtn.textContent = 'DEPLOYING...'; }
+    showToast('DEPLOYING KINGDOMS WARZONE...', 2.0);
+    // Let the browser repaint the closed modal BEFORE building the 226x226 WebGL mesh
+    requestAnimationFrame(() => setTimeout(() => {
+      try {
+        closeAllDevOverlays();
+        config.mapKey = 'neighborhood';
+        config.mode = 'kingdoms';
+        startMatch();
+        if (typeof sendNet === 'function') {
+          sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
+          sendNet({ type: 'proto_start', mapKey: 'neighborhood', id: onlineState.myId });
+        }
+      } catch (err) {
+        console.error('DEPLOY FAILED:', err);
+        showToast('DEPLOY ERROR: ' + (err && err.message ? err.message : 'RETRY'), 3.2);
+        if ($('proto-job-overlay')) $('proto-job-overlay').classList.remove('hidden');
+      } finally {
+        _protoDeploying = false;
+        if (_depBtn) {
+          const _sel = (typeof PROTO_JOB_INFO !== 'undefined' && protoState.selectedJob) ? PROTO_JOB_INFO[protoState.selectedJob] : null;
+          _depBtn.disabled = false;
+          _depBtn.textContent = _sel ? `DEPLOY AS ${_sel.name}` : 'DEPLOY';
+        }
+      }
+    }, 0));
   });
   const PROTOTYPES = [
     {
