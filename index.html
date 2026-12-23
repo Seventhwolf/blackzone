@@ -397,6 +397,7 @@
         <button class="streak-pip" id="streak-uav" type="button">UAV 3</button>
         <button class="streak-pip" id="streak-air" type="button">AIR 5</button>
         <button class="streak-pip" id="streak-jug" type="button">JUG 7</button>
+        <button class="streak-pip" id="job-ability-btn" type="button" style="display:none;border-color:#22c55e;color:#86efac;">[J] ROLE</button>
       </div>
     </div>
 
@@ -1685,18 +1686,29 @@
       { id: 'trk_4', kind: 'truck', name: 'SUPPLY TRUCK',    x: CX + 4.0, y: 66.0,     angle: Math.PI/2,   seats: 4, col: '#3f6212' },
       { id: 'suv_7', kind: 'suv',   name: 'HOSPITAL SUV',    x: 170.0,    y: CY + 4.0, angle: Math.PI,     seats: 4, col: '#e2e8f0' },
       { id: 'bug_6', kind: 'buggy', name: 'MOTORPOOL BUGGY', x: 25.0,     y: CY - 5.0, angle: 0,           seats: 2, col: '#64748b' },
-      { id: 'suv_8', kind: 'suv',   name: 'MAIN AVE SEDAN',  x: CX - 2.2, y: 128.0,    angle: -Math.PI/2,  seats: 4, col: '#7f1d1d' }
+      { id: 'suv_8', kind: 'suv',   name: 'MAIN AVE SEDAN',  x: CX - 2.2, y: 128.0,    angle: -Math.PI/2,  seats: 4, col: '#7f1d1d' },
+      { id: 'jet_1', kind: 'jet',   name: 'F-22 RAPTOR JET', x: 92.0,     y: 16.0,     angle: Math.PI/2,   seats: 1, col: '#334155', alt: 0, jetAmmo: 240, jetMissiles: 8 },
+      { id: 'jet_2', kind: 'jet',   name: 'F-35 STRIKE JET', x: 108.0,    y: 16.0,     angle: Math.PI/2,   seats: 1, col: '#1e3a8a', alt: 0, jetAmmo: 240, jetMissiles: 8 },
+      { id: 'jet_3', kind: 'jet',   name: 'SOLARION VIPER',  x: 124.0,    y: 16.0,     angle: Math.PI/2,   seats: 1, col: '#92400e', alt: 0, jetAmmo: 240, jetMissiles: 8 },
+      { id: 'jet_4', kind: 'jet',   name: 'REDCREST EAGLE',  x: 78.0,     y: 16.0,     angle: Math.PI/2,   seats: 1, col: '#7f1d1d', alt: 0, jetAmmo: 240, jetMissiles: 8 }
     ];
 
     const jobSpawns = {
-      af_leader: { zone: 'AIRFIELD HANGAR',      x: 98.5,  y: 20.5,  allies: ['AIR FORCE PILOT', 'GROUND CREW'] },
-      af_pilot:  { zone: 'AIRFIELD RUNWAY',      x: 103.5, y: 21.5,  allies: ['AIR FORCE LEADER', 'GROUND CREW'] },
-      scout:     { zone: 'SCOUT OVERLOOK RIDGE', x: CX,    y: 170.5, allies: ['SNIPER SPOTTER', 'RECON'] },
-      infantry:  { zone: 'FORWARD COMMAND POST', x: CX,    y: CY,    allies: ['TACTICAL SUPPORT', 'MEDIC'] },
-      armor:     { zone: 'MOTOR POOL LOT',       x: 24.5,  y: CY,    allies: ['ENGINEER', 'INFANTRY'] },
-      engineer:  { zone: 'MOTOR POOL BAY',       x: 22.5,  y: CY+5,  allies: ['ARMOR / DRIVER', 'SUPPORT'] },
-      medic:     { zone: 'FIELD HOSPITAL',       x: 175.5, y: CY,    allies: ['INFANTRY', 'SUPPORT'] },
-      support:   { zone: 'FORWARD COMMAND POST', x: CX+3,  y: CY+2,  allies: ['GROUND INFANTRY', 'MEDIC'] }
+      af_leader:    { zone: 'AIR FORCE HANGAR',     x: 96.0,  y: 18.0,  allies: ['AIR FORCE PILOT', 'JET CREW'] },
+      af_pilot:     { zone: 'AIR FORCE RUNWAY',     x: 108.0, y: 18.0,  allies: ['AIR FORCE LEADER', 'JET CREW'] },
+      scout:        { zone: 'SCOUT OVERLOOK RIDGE', x: CX,    y: 170.5, allies: ['SNIPER SPOTTER', 'RECON'] },
+      arctic_recon: { zone: 'FROST OVERLOOK RIDGE', x: CX-4,  y: 170.5, allies: ['SCOUT', 'RECON'] },
+      infantry:     { zone: 'FORWARD COMMAND POST', x: CX,    y: CY,    allies: ['TACTICAL SUPPORT', 'MEDIC'] },
+      desert_cmd:   { zone: 'SOLARION BASE',        x: CX+4,  y: CY,    allies: ['INFANTRY', 'MEDIC'] },
+      armor:        { zone: 'MOTOR POOL GARAGE',    x: 24.5,  y: CY,    allies: ['ENGINEER', 'INFANTRY'] },
+      heavy_armor:  { zone: 'IRONVALE ARMOR BAY',   x: 24.5,  y: CY-3,  allies: ['ENGINEER', 'ARMOR'] },
+      engineer:     { zone: 'REPAIR BAY',           x: 22.5,  y: CY+5,  allies: ['ARMOR / DRIVER', 'SUPPORT'] },
+      cryo_eng:     { zone: 'FROST REPAIR LAB',     x: 22.5,  y: CY+8,  allies: ['ENGINEER', 'ARMOR'] },
+      medic:        { zone: 'FIELD HOSPITAL',       x: 175.5, y: CY,    allies: ['INFANTRY', 'SUPPORT'] },
+      support:      { zone: 'MUNITIONS DEPOT',      x: 175.5, y: CY-8,  allies: ['GROUND INFANTRY', 'MEDIC'] },
+      siege:        { zone: 'IRONVALE ARTILLERY',   x: 175.5, y: CY-11, allies: ['SUPPORT', 'DEMO'] },
+      demolition:   { zone: 'REDCREST MUNITIONS',   x: 175.5, y: CY-14, allies: ['SUPPORT', 'SIEGE'] },
+      strike_cmd:   { zone: 'REDCREST COMMAND',     x: 175.5, y: CY-17, allies: ['AIR FORCE', 'SUPPORT'] }
     };
 
     const spBlue = [[98.5,20.5],[24.5,CY],[CX,CY],[CX,170.5],[175.5,CY]];
@@ -4166,7 +4178,7 @@
     };
 
     const vehDynBuf = gl.createBuffer();
-    const renderVehicles = (vehs) => {
+    const renderVehicles = (vehs, camXY = null) => {
       if (lost || !vehs || vehs.length === 0) return;
       const vv = [];
       const pushVBox = (cx, cy, ang, lx0, ly0, lz0, lx1, ly1, lz1, col, em = 0.0, kind = 5) => {
@@ -4210,6 +4222,46 @@
         }
       };
       for (const v of vehs) {
+        if (camXY) {
+          const _dx = v.x - camXY[0], _dy = v.y - camXY[1];
+          const _maxD2 = v.kind === 'jet' ? 48400 : 9025;
+          if (_dx*_dx + _dy*_dy > _maxD2) continue;
+        }
+        if (v.kind === 'jet') {
+          const z0 = v.alt || 0;
+          const dark = '#18181b', glass = '#38bdf8', flame = '#f97316', msl = '#e2e8f0', tip = '#ef4444';
+          // Fuselage & nose cone
+          pushVBox(v.x, v.y, v.angle, -3.4, -0.78, z0 + 0.35, 2.2, 0.78, z0 + 1.15, v.col);
+          pushVBox(v.x, v.y, v.angle,  2.2, -0.45, z0 + 0.42, 3.8, 0.45, z0 + 0.92, v.col);
+          pushVBox(v.x, v.y, v.angle,  3.8, -0.18, z0 + 0.50, 4.7, 0.18, z0 + 0.78, dark);
+          // Swept delta wings (left & right)
+          pushVBox(v.x, v.y, v.angle, -2.4, -4.2, z0 + 0.56, 0.7, -0.75, z0 + 0.72, v.col);
+          pushVBox(v.x, v.y, v.angle, -2.4,  0.75, z0 + 0.56, 0.7,  4.2, z0 + 0.72, v.col);
+          // Twin vertical tail fins
+          pushVBox(v.x, v.y, v.angle, -3.4, -1.15, z0 + 1.05, -1.9, -0.88, z0 + 2.55, v.col);
+          pushVBox(v.x, v.y, v.angle, -3.4,  0.88, z0 + 1.05, -1.9,  1.15, z0 + 2.55, v.col);
+          // Tinted cockpit canopy
+          pushVBox(v.x, v.y, v.angle,  0.2, -0.46, z0 + 1.12, 2.0, 0.46, z0 + 1.62, glass, 0.18);
+          // Twin 30mm gun pods
+          pushVBox(v.x, v.y, v.angle, -0.4, -1.65, z0 + 0.34, 2.1, -1.42, z0 + 0.54, dark);
+          pushVBox(v.x, v.y, v.angle, -0.4,  1.42, z0 + 0.34, 2.1,  1.65, z0 + 0.54, dark);
+          // Under-wing armed missiles (white body + red warhead tip)
+          for (const wy of [-3.1, -2.35, 2.35, 3.1]) {
+            pushVBox(v.x, v.y, v.angle, -1.35, wy - 0.10, z0 + 0.34, 0.35, wy + 0.10, z0 + 0.54, msl, 0.05);
+            pushVBox(v.x, v.y, v.angle,  0.35, wy - 0.09, z0 + 0.35, 0.72, wy + 0.09, z0 + 0.53, tip, 0.75);
+          }
+          // Twin afterburners (glow brighter when flying / thrusting!)
+          const thr = Math.abs(v.speed || 0) > 2 ? 0.98 : 0.32;
+          pushVBox(v.x, v.y, v.angle, -4.15, -0.58, z0 + 0.42, -3.4, -0.18, z0 + 0.95, flame, thr);
+          pushVBox(v.x, v.y, v.angle, -4.15,  0.18, z0 + 0.42, -3.4,  0.58, z0 + 0.95, flame, thr);
+          // Landing skids / wheels when parked near ground
+          if (z0 < 1.2) {
+            pushVBox(v.x, v.y, v.angle, 1.8, -0.12, 0.0, 2.2, 0.12, 0.42, dark);
+            pushVBox(v.x, v.y, v.angle, -1.6, -1.4, 0.0, -1.2, -1.1, 0.48, dark);
+            pushVBox(v.x, v.y, v.angle, -1.6,  1.1, 0.0, -1.2,  1.4, 0.48, dark);
+          }
+          continue;
+        }
         const len = v.kind === 'truck' ? 2.68 : (v.kind === 'buggy' ? 1.86 : 2.28);
         const hw = v.kind === 'truck' ? 0.96 : 0.84;
         const hL = len * 0.5;
@@ -5298,6 +5350,8 @@
     }
     bots = []; pickups = []; projectiles = []; particles = []; worldSparks = []; bulletHoles = []; vehicles = []; ashParticles = []; dmgIndicators = []; dmgPopups = []; tracers = [];
     player.inVehicle = null; player.vehSeat = -1;
+    player.kingdom = null; player.kingdomName = null; player.jobId = null;
+    player.jobSpeedMult = 1.0; player.jobDmgMult = 1.0; player.jobArmorBonus = 0; player.jobRegen = 0; player.jobDriveMult = 1.0; player.jobAbilityCd = 0; player.countryName = null; player.countryPerk = null; player.countryHpRegen = 0; player.countryExtraGren = 0; player.countryExtraStun = 0;
     if (map && map.presetHoles) {
       for (const ph of map.presetHoles) bulletHoles.push({ x: ph.x, y: ph.y, z: ph.z, nx: ph.nx, ny: ph.ny, nz: ph.nz, size: ph.size || 0.06 });
     }
@@ -5316,7 +5370,9 @@
         }
         vehicles.push({
           id: vs.id, kind: vs.kind, name: vs.name, x: vs.x, y: vs.y, angle: vs.angle || 0,
-          speed: 0, seats: vs.seats, occupants: Array(vs.seats).fill(null), col: vs.col, doors
+          speed: 0, alt: vs.alt || 0, jetAmmo: vs.kind === 'jet' ? (vs.jetAmmo || 240) : 0,
+          jetMissiles: vs.kind === 'jet' ? (vs.jetMissiles || 8) : 0, jetCd: 0, jetMslCd: 0,
+          seats: vs.seats, occupants: Array(vs.seats).fill(null), col: vs.col, doors
         });
       }
     }
@@ -5352,11 +5408,19 @@
       player.kingdomName = _pk.name;
       const _jid = protoState.selectedJob || 'infantry';
       player.jobId = _jid;
-      player.jobSpeedMult = (_jid === 'scout' || _jid === 'arctic_recon') ? 1.22 : (_jid === 'af_pilot' ? 1.15 : (_jid === 'af_leader' ? 1.10 : 1.0));
-      player.jobDmgMult = (_jid === 'support' || _jid === 'siege' || _jid === 'demolition' || _jid === 'strike_cmd') ? 1.14 : 1.0;
-      player.jobArmorBonus = (_jid === 'armor' || _jid === 'heavy_armor') ? 35 : ((_jid === 'engineer' || _jid === 'cryo_eng') ? 20 : 0);
+      const _ctry = (typeof getSavedCountryObj === 'function') ? getSavedCountryObj() : null;
+      player.countryName = _ctry ? `${_ctry.flag} ${_ctry.name}` : null;
+      player.countryPerk = _ctry ? _ctry.perk : null;
+      player.countryHpRegen = _ctry ? (_ctry.regen || 0) : 0;
+      player.countryExtraGren = _ctry ? (_ctry.extraGren || 0) : 0;
+      player.countryExtraStun = _ctry ? (_ctry.extraStun || 0) : 0;
+      player.jobDriveMult = (_jid === 'armor' || _jid === 'heavy_armor') ? 1.28 : ((_jid === 'engineer' || _jid === 'cryo_eng') ? 1.12 : 1.0);
+      player.jobAbilityCd = 0;
+      player.jobSpeedMult = ((_jid === 'scout' || _jid === 'arctic_recon') ? 1.22 : (_jid === 'af_pilot' ? 1.15 : (_jid === 'af_leader' ? 1.10 : 1.0))) * (_ctry ? (_ctry.speedMult || 1) : 1);
+      player.jobDmgMult = ((_jid === 'support' || _jid === 'siege' || _jid === 'demolition' || _jid === 'strike_cmd') ? 1.14 : 1.0) * (_ctry ? (_ctry.dmgMult || 1) : 1);
+      player.jobArmorBonus = ((_jid === 'armor' || _jid === 'heavy_armor') ? 35 : ((_jid === 'engineer' || _jid === 'cryo_eng') ? 20 : 0)) + (_ctry ? (_ctry.armorBonus || 0) : 0);
       player.jobRegen = (_jid === 'medic') ? 5.0 : ((_jid === 'engineer' || _jid === 'cryo_eng') ? 2.5 : 0);
-      player.armor = Math.min(100, (player.armor || 0) + player.jobArmorBonus);
+      // Starting job armor is applied right after player.armor resets to 0 below.
       const _kKeys = Object.keys(PROTO_KINGDOMS);
       for (const kk of _kKeys) {
         const kd = PROTO_KINGDOMS[kk];
@@ -5378,13 +5442,13 @@
     player.z = heightAt(player.x, player.y);
     player.vz = 0; player.vx = 0; player.vy = 0; player.grounded = true;
     player.crouching = false; player.crouchAmt = 0; player.sliding = false; player.mantling = false; player.climbingLadder = false; player.ladderData = null; nearbyLadder = null;
-    const _mc = map.grid.length / 2; player.angle = (roofAt(sp[0], sp[1]) > 0) ? -Math.PI / 2 : Math.atan2(_mc - sp[1], _mc - sp[0]); player.pitch = 0;
-    player.hp = DEFAULT_HP; player.maxHp = DEFAULT_HP; player.armor = 0;
+    const _mc = map.grid.length / 2; player.angle = (roofAt(player.x, player.y) > 0) ? -Math.PI / 2 : Math.atan2(_mc - player.y, _mc - player.x); player.pitch = 0;
+    player.hp = DEFAULT_HP; player.maxHp = DEFAULT_HP; player.armor = (map && map.isNeighborhood && player.jobArmorBonus) ? Math.min(100, player.jobArmorBonus) : 0;
     player.weaponIdx = config.loadout;
     player.ammo = WEAPONS.map(w => w.mag); player.reserve = WEAPONS.map(w => w.reserve);
     player.reloading = false; player.reloadTimer = 0; player.fireCd = 0; player.recoil = 0; player.recoilPitch = 0;
     player.ads = false; player.adsAmt = 0; player.muzzle = 0;
-    player.grenades = 2; player.stuns = 2; player.meleeCd = 0; player.meleeAnim = 0;
+    player.grenades = 2 + (player.countryExtraGren || 0); player.stuns = 2 + (player.countryExtraStun || 0); player.meleeCd = 0; player.meleeAnim = 0;
     player.streak = 0; player.maxStreak = 0; player.kills = 0; player.deaths = 0; player.headshots = 0; player.score = 0;
     player.shotsFired = 0; player.shotsHit = 0;
     player.uavReady = false; player.airReady = false; player.jugReady = false; player.uavTimer = 0; player.jugTimer = 0;
@@ -5646,6 +5710,8 @@
     const wasPlaying = state === 'playing';
     state = 'ended';
     slowMoTimer = 0; pendingWinReason = '';
+    if (player.inVehicle && player.vehSeat >= 0 && player.inVehicle.occupants) player.inVehicle.occupants[player.vehSeat] = null;
+    player.inVehicle = null; player.vehSeat = -1;
     player.firing = false; player.ads = false; player.reloading = false; player.reloadTimer = 0;
     player.climbingLadder = false; player.ladderData = null;
     exitPointerLockSafe();
@@ -5928,9 +5994,68 @@
       t += 0.22;
     }
   }
+  function fireJetMissile() {
+    const v = player.inVehicle;
+    if (!v || v.kind !== 'jet') return false;
+    if ((v.jetMslCd || 0) > 0) return false;
+    if ((v.jetMissiles || 0) <= 0) { showToast('OUT OF MISSILES — LAND AT AIRFIELD', 1.8); return false; }
+    v.jetMissiles--; v.jetMslCd = 1.1;
+    const ca = Math.cos(player.angle), sa = Math.sin(player.angle), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+    const fx = ca * cp, fy = sa * cp, fz = sp;
+    let hx = player.x + fx * 65, hy = player.y + fy * 65, hz = Math.max(0, player.z + fz * 65);
+    for (let t = 4; t <= 120; t += 2.2) {
+      const rx = player.x + fx * t, ry = player.y + fy * t, rz = player.z + fz * t;
+      if (rz <= heightAt(rx, ry) + 0.2 || rx < 2 || ry < 2 || rx > map.grid.length - 2 || ry > map.grid.length - 2) { hx = rx; hy = ry; hz = Math.max(0.2, rz); break; }
+      const hitBot = bots.find(b => b.hp > 0 && b.kingdom !== player.kingdom && Math.hypot(b.x - rx, b.y - ry) < 2.2 && Math.abs((b.z||0)+0.7 - rz) < 2.4);
+      if (hitBot) { hx = hitBot.x; hy = hitBot.y; hz = (hitBot.z || 0) + 0.5; break; }
+    }
+    tracers.push({ x1: player.x, y1: player.y, z1: player.z - 0.3, x2: hx, y2: hy, z2: hz, life: 0.42, maxLife: 0.42, col: '#f97316' });
+    let hits = 0;
+    for (const b of bots.slice()) {
+      if (!b || b.hp <= 0 || b.kingdom === player.kingdom) continue;
+      const d = Math.hypot(b.x - hx, b.y - hy);
+      if (d < 8.5) {
+        const dmg = d < 3.0 ? 75 : 45;
+        b.hp -= dmg; b.hitFlash = 0.24; hits++;
+        dmgPopups.push({ x: b.x, y: b.y, z: (b.z||0) + 1.4, val: dmg, crit: d < 3.0, life: 0.9, maxLife: 0.9 });
+        if (b.hp <= 0) killBot(b, 'YOU', 'JET MISSILE', d < 3.0);
+      }
+    }
+    player.shake = Math.max(player.shake || 0, 8.5);
+    if (AudioFX.explosion) AudioFX.explosion(false);
+    showToast(hits > 0 ? `MISSILE HIT ×${hits}! (${v.jetMissiles} MSL LEFT)` : `MISSILE FIRED (${v.jetMissiles} MSL LEFT)`, 1.5);
+    updateHUD();
+    return true;
+  }
   function fireWeapon() {
     if (match.startCountdown > 0) { showToast(`WEAPONS HOT IN ${Math.ceil(match.startCountdown)}s`, 0.6); return; }
     if (state !== 'playing' || player.reloading || player.fireCd > 0 || player.mantling || player.climbingLadder) return;
+    if (player.inVehicle && player.inVehicle.kind === 'jet') {
+      const v = player.inVehicle;
+      if ((v.jetCd || 0) > 0) return;
+      if ((v.jetAmmo || 0) <= 0) { showToast('OUT OF 30MM — LAND AT AIRFIELD', 1.6); return; }
+      v.jetAmmo--; v.jetCd = 0.085; player.fireCd = 0.085; player.muzzle = 0.09;
+      const ca = Math.cos(player.angle), sa = Math.sin(player.angle), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+      const fx = ca * cp, fy = sa * cp, fz = sp;
+      let ex = player.x + fx * 85, ey = player.y + fy * 85, ez = Math.max(0, player.z + fz * 85);
+      for (let t = 3; t <= 110; t += 1.8) {
+        const rx = player.x + fx * t, ry = player.y + fy * t, rz = player.z + fz * t;
+        if (rz <= heightAt(rx, ry) + 0.15) { ex = rx; ey = ry; ez = rz; break; }
+        const hb = bots.find(b => b.hp > 0 && b.kingdom !== player.kingdom && Math.hypot(b.x - rx, b.y - ry) < 1.9 && Math.abs((b.z||0)+0.7 - rz) < 2.2);
+        if (hb) {
+          ex = hb.x; ey = hb.y; ez = (hb.z||0) + 0.7;
+          hb.hp -= 48; hb.hitFlash = 0.18;
+          dmgPopups.push({ x: hb.x, y: hb.y, z: (hb.z||0) + 1.4, val: 48, crit: false, life: 0.7, maxLife: 0.7 });
+          if (hb.hp <= 0) killBot(hb, 'YOU', '30MM CANNON', false);
+          break;
+        }
+      }
+      tracers.push({ x1: player.x - sa * 1.4, y1: player.y + ca * 1.4, z1: player.z - 0.3, x2: ex, y2: ey, z2: ez, life: 0.16, maxLife: 0.16, col: '#fde047' });
+      tracers.push({ x1: player.x + sa * 1.4, y1: player.y - ca * 1.4, z1: player.z - 0.3, x2: ex, y2: ey, z2: ez, life: 0.16, maxLife: 0.16, col: '#fde047' });
+      if (AudioFX.shot) AudioFX.shot('ar', 0.92);
+      updateHUD();
+      return;
+    }
     const w = WEAPONS[player.weaponIdx];
     if (player.ammo[player.weaponIdx] <= 0) { AudioFX.emptyClick(); if (DualSense.isPaired) DualSense.setWeaponTriggers(w, true); if (player.reserve[player.weaponIdx] > 0) startReload(); else player.firing = false; return; }
     if (!devTest.infAmmo) player.ammo[player.weaponIdx]--;
@@ -6359,6 +6484,10 @@
     }
 
     if (map && map.isNeighborhood && state === 'playing') {
+      if (player.jobAbilityCd > 0) player.jobAbilityCd = Math.max(0, player.jobAbilityCd - dt);
+      if (player.countryHpRegen > 0 && player.hp > 0 && player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + player.countryHpRegen * dt);
+      }
       if (player.jobRegen && player.hp > 0) {
         if (player.jobId === 'medic' && player.hp < player.maxHp) player.hp = Math.min(player.maxHp, player.hp + player.jobRegen * dt);
         else if ((player.jobId === 'engineer' || player.jobId === 'cryo_eng') && player.armor < 100) player.armor = Math.min(100, player.armor + player.jobRegen * dt);
@@ -6542,18 +6671,21 @@
     if (vehicles && vehicles.length > 0) {
       for (const v of vehicles) {
         const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+        const _isAirJet = (v.kind === 'jet' && (v.alt || 0) > 2.0);
         for (const dr of v.doors) {
           dr.openAmt += (dr.targetAmt - dr.openAmt) * Math.min(1, dt * 8.5);
+          if (_isAirJet) continue;
           const hx = v.x + dr.hx * ca - dr.hy * sa;
           const hy = v.y + dr.hx * sa + dr.hy * ca;
           const d = Math.hypot(player.x - hx, player.y - hy);
-          if (d < _nvdDist) { _nvdDist = d; _nvd = { veh: v, door: dr, hx, hy }; }
+          const _maxD = v.kind === 'jet' ? 4.6 : 2.15;
+          if (d < _maxD && d < (_nvd ? _nvdDist : 99)) { _nvdDist = d; _nvd = { veh: v, door: dr, hx, hy }; }
         }
       }
     }
     window._nearbyVehDoor = _nvd;
     // Real Computer-Lead / Phone-Assist workload split for Prototype 01 vehicles & collisions
-    const _pg = (map && map.isNeighborhood && typeof getProtoGateStatus === 'function') ? getProtoGateStatus() : { ready: false, isLead: true, isHost: true, myHostSlot: 0, hostCount: 1 };
+    const _nowPg = performance.now(); if (!window._pgCache || _nowPg - window._pgCacheAt > 250) { window._pgCache = (map && map.isNeighborhood && typeof getProtoGateStatus === 'function') ? getProtoGateStatus() : { ready: false, isLead: true, isHost: true, myHostSlot: 0, hostCount: 1 }; window._pgCacheAt = _nowPg; } const _pg = window._pgCache;
     const _runHeavyWorldSim = (!_pg.ready || _pg.isHost);
     const _ownsVehIdx = (idx) => (!_pg.ready || (_pg.isHost && (idx % Math.max(1, _pg.hostCount || 1)) === Math.max(0, _pg.myHostSlot || 0)));
     // Roll & coast all physical vehicles (heavy O(N^2) car-to-car collisions run on LEAD COMPUTER only)
@@ -6579,6 +6711,7 @@
       if (_runHeavyWorldSim) for (let i = 0; i < vehicles.length; i++) {
         for (let j = i + 1; j < vehicles.length; j++) {
           const a = vehicles[i], b = vehicles[j];
+          if ((a.kind === 'jet' && (a.alt || 0) > 1.2) || (b.kind === 'jet' && (b.alt || 0) > 1.2)) continue;
           const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
           const minD = 2.05;
           if (dist > 0.001 && dist < minD) {
@@ -6586,22 +6719,25 @@
             a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
             const avg = (a.speed - b.speed) * 0.45;
             a.speed -= avg * 0.55; b.speed += avg * 0.55;
-            if (Math.abs(avg) > 1.4 && AudioFX.impact) AudioFX.impact();
+            if (Math.abs(avg) > 1.4 && AudioFX.doorToggle) AudioFX.doorToggle(false);
           }
         }
       }
       if (_pg.ready && _pg.isHost && map && map.isNeighborhood) {
         _protoSyncTimer += dt;
-        if (_protoSyncTimer >= 0.10) {
+        if (_protoSyncTimer >= 0.12) {
           _protoSyncTimer = 0;
-          if (typeof sendNet === 'function') {
+          const _owned = vehicles.filter((_, vi) => _ownsVehIdx(vi));
+          const _anyActive = _owned.some(v => Math.abs(v.speed || 0) > 0.05 || (v.alt || 0) > 0.2 || (v.occupants && v.occupants.some(Boolean)) || (v.doors && v.doors.some(d => d.targetAmt > 0)));
+          window._protoBeat = (window._protoBeat || 0) + 1;
+          if ((_anyActive || window._protoBeat % 6 === 0) && typeof sendNet === 'function') {
             sendNet({
               type: 'proto_world_sync',
               lead: onlineState.myId,
               hostSlot: _pg.myHostSlot,
-              vehs: vehicles.filter((_, vi) => _ownsVehIdx(vi)).map(v => ({
+              vehs: _owned.map(v => ({
                 id: v.id, x: +v.x.toFixed(2), y: +v.y.toFixed(2),
-                a: +v.angle.toFixed(3), s: +v.speed.toFixed(2),
+                a: +v.angle.toFixed(3), s: +v.speed.toFixed(2), alt: +(v.alt || 0).toFixed(1),
                 st: +(v.steerAngle || 0).toFixed(2), wr: +(v.wheelRot || 0).toFixed(2),
                 occ: v.occupants, dr: v.doors.map(d => d.targetAmt)
               }))
@@ -6612,28 +6748,55 @@
     }
     if (player.inVehicle) {
       const v = player.inVehicle;
-      if (player.vehSeat === 0) {
+      if (v.kind === 'jet') {
         const throttle = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-        const steer = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-        v.steerAngle = (v.steerAngle || 0) + (steer * 0.48 - (v.steerAngle || 0)) * Math.min(1, dt * 10);
-        if (throttle !== 0) v.speed = Math.max(-6.2, Math.min(14.5, v.speed + throttle * 13.5 * dt));
-        else v.speed *= Math.max(0, 1 - 3.2 * dt);
-        if (Math.abs(v.speed) > 0.22) v.angle += steer * (v.speed >= 0 ? 1 : -1) * 2.05 * dt;
-        const nx = v.x + Math.cos(v.angle) * v.speed * dt;
-        const ny = v.y + Math.sin(v.angle) * v.speed * dt;
-        const _maxB = (map && map.grid) ? map.grid.length - 1.6 : 200.4;
-        const _vBlocked = (nx < 1.6 || ny < 1.6 || nx > _maxB || ny > _maxB || heightAt(nx, ny) > 0.35 || hitsSolidProp(nx, ny, 0.25, 0.78));
-        if (!_vBlocked) { v.x = nx; v.y = ny; } else { v.speed *= -0.28; }
+        const turn = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+        const climb = (keys['Space'] ? 1 : 0) - ((keys['KeyC'] || keys['ShiftLeft'] || keys['ShiftRight']) ? 1 : 0);
+        if (v.jetCd > 0) v.jetCd = Math.max(0, v.jetCd - dt);
+        if (v.jetMslCd > 0) v.jetMslCd = Math.max(0, v.jetMslCd - dt);
+        if (throttle !== 0) v.speed = Math.max(-8, Math.min(48, v.speed + throttle * 30 * dt));
+        else v.speed *= Math.max(0, 1 - 0.55 * dt);
+        v.angle += turn * 1.95 * dt;
+        v.alt = Math.max(0, Math.min(115, (v.alt || 0) + climb * 26 * dt));
+        const _maxB = (map && map.grid) ? map.grid.length - 4.0 : 222.0;
+        v.x = Math.max(4.0, Math.min(_maxB, v.x + Math.cos(v.angle) * v.speed * dt));
+        v.y = Math.max(4.0, Math.min(_maxB, v.y + Math.sin(v.angle) * v.speed * dt));
+        // Auto-rearm jet cannons & missiles at the Air Force Hangar/Runway
+        if (v.alt < 3.5 && v.x > 68 && v.x < 138 && v.y > 6 && v.y < 32) {
+          if ((v.jetAmmo || 0) < 240 || (v.jetMissiles || 0) < 8) {
+            v.jetAmmo = 240; v.jetMissiles = 8;
+            showToast('AIR FORCE BASE: JET REARMED (240 30MM • 8 MSL)', 2.0);
+          }
+        }
+        const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+        player.x = v.x + 1.0 * ca; player.y = v.y + 1.0 * sa;
+        player.z = (v.alt || 0) + 1.25;
+        player.angle = v.angle;
+      } else {
+        if (player.vehSeat === 0) {
+          const throttle = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+          const steer = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+          v.steerAngle = (v.steerAngle || 0) + (steer * 0.48 - (v.steerAngle || 0)) * Math.min(1, dt * 10);
+          const _dm = player.jobDriveMult || 1.0; if (throttle !== 0) v.speed = Math.max(-6.2 * _dm, Math.min(14.5 * _dm, v.speed + throttle * 13.5 * _dm * dt));
+          else v.speed *= Math.max(0, 1 - 3.2 * dt);
+          if (Math.abs(v.speed) > 0.22) v.angle += steer * (v.speed >= 0 ? 1 : -1) * 2.05 * dt;
+          const nx = v.x + Math.cos(v.angle) * v.speed * dt;
+          const ny = v.y + Math.sin(v.angle) * v.speed * dt;
+          const _maxB = (map && map.grid) ? map.grid.length - 1.6 : 200.4;
+          const _vBlocked = (nx < 1.6 || ny < 1.6 || nx > _maxB || ny > _maxB || heightAt(nx, ny) > 0.35 || hitsSolidProp(nx, ny, 0.25, 0.78));
+          if (!_vBlocked) { v.x = nx; v.y = ny; } else { v.speed *= -0.28; }
+        }
+        const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
+        const seatX = player.vehSeat < 2 ? 0.12 : -0.58;
+        const seatY = (player.vehSeat % 2 === 0 ? -0.34 : 0.34);
+        player.x = v.x + seatX * ca - seatY * sa;
+        player.y = v.y + seatX * sa + seatY * ca;
+        player.z = heightAt(v.x, v.y) + 0.18;
       }
-      const ca = Math.cos(v.angle), sa = Math.sin(v.angle);
-      const seatX = player.vehSeat < 2 ? 0.12 : -0.58;
-      const seatY = (player.vehSeat % 2 === 0 ? -0.34 : 0.34);
-      player.x = v.x + seatX * ca - seatY * sa;
-      player.y = v.y + seatX * sa + seatY * ca;
-      player.z = heightAt(v.x, v.y) + 0.18;
     } else if (vehicles && vehicles.length > 0) {
       // Physical player-vs-car push-out collision so players cannot walk through any car
       for (const cv of vehicles) {
+        if (cv.kind === 'jet' && (cv.alt || 0) > 1.8) continue;
         const dx = player.x - cv.x, dy = player.y - cv.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 0.001 && dist < 1.18) {
@@ -7299,7 +7462,7 @@
       if (BZGL.renderDoors) BZGL.renderDoors(map);
       if (BZGL.renderNeighborhoodExtras && map && map.isNeighborhood) BZGL.renderNeighborhoodExtras(map);
       if (BZGL.renderBoundaryWall && map && map.invisibleBoundary) BZGL.renderBoundaryWall(map);
-      if (BZGL.renderVehicles && vehicles.length > 0) BZGL.renderVehicles(vehicles);
+      if (BZGL.renderVehicles && vehicles.length > 0) BZGL.renderVehicles(vehicles, [player.x, player.y]);
       if (BZGL.renderBulletHoles) {
         let allHoles = bulletHoles;
         if (map && map.mesh && map.mesh.doors) {
@@ -8713,8 +8876,38 @@
       if (onlineState.enabled) for (const pr of onlineState.peers.values()) if (pr.alive !== false) alivePeers++;
       $('val-p1').textContent=player.kills; $('val-mid').textContent=enemies+alivePeers+1; $('val-p2').textContent=enemies+alivePeers;
     }
+    else if (config.mode==='kingdoms') {
+      const _ka = { ironvale: 0, solarion: 0, frostguard: 0, redcrest: 0 };
+      if (player.hp > 0 && player.kingdom && _ka[player.kingdom] !== undefined) _ka[player.kingdom]++;
+      for (const bt of bots) { if (bt.hp > 0 && bt.kingdom && _ka[bt.kingdom] !== undefined) _ka[bt.kingdom]++; }
+      const _kStanding = Object.values(_ka).filter(v => v > 0).length;
+      $('val-p1').textContent = _kStanding;
+      $('val-mid').textContent = (player.kingdomName || 'KINGDOM').slice(0, 6).toUpperCase();
+      $('val-p2').textContent = bots.filter(b => b.hp > 0 && b.kingdom && b.kingdom !== player.kingdom).length;
+    }
     else { $('val-p1').textContent=player.kills; $('val-mid').textContent=`W${match.wave} ♥${match.lives != null ? match.lives : 3}`; $('val-p2').textContent=enemies; }
     $('streak-uav').classList.toggle('ready', player.uavReady); $('streak-air').classList.toggle('ready', player.airReady); $('streak-jug').classList.toggle('ready', player.jugReady);
+    const _jab = $('job-ability-btn');
+    if (_jab) {
+      if (player.inVehicle && player.inVehicle.kind === 'jet') {
+        const _jv = player.inVehicle;
+        _jab.style.display = '';
+        _jab.classList.toggle('ready', (_jv.jetMissiles || 0) > 0 && (_jv.jetMslCd || 0) <= 0);
+        _jab.textContent = `[J/G] MSL ${_jv.jetMissiles || 0} • 30MM ${_jv.jetAmmo || 0} • ${Math.round(_jv.alt || 0)}m`;
+      } else if (map && map.isNeighborhood && player.jobId && typeof PROTO_JOB_INFO !== 'undefined' && PROTO_JOB_INFO[player.jobId]) {
+        const _ji = PROTO_JOB_INFO[player.jobId];
+        _jab.style.display = '';
+        if (player.jobAbilityCd > 0.05) {
+          _jab.classList.remove('ready');
+          _jab.textContent = `[J] ${Math.ceil(player.jobAbilityCd)}s`;
+        } else {
+          _jab.classList.add('ready');
+          _jab.textContent = `[J] ${_ji.ability}`;
+        }
+      } else {
+        _jab.style.display = 'none';
+      }
+    }
   }
 
   function loop(now) {
@@ -8785,7 +8978,7 @@
     if (e.code==='Space') { e.preventDefault(); tryJumpOrMantle(); }
     if (e.code==='KeyC'||e.code==='ControlLeft'||e.code==='ControlRight') { e.preventDefault(); toggleCrouchOrSlide(); }
     if (e.code==='KeyR') startReload(); if (e.code==='KeyQ') player.ads=!player.ads;
-    if (e.code==='KeyG') throwGrenade(); if (e.code==='KeyE') {
+    if (e.code==='KeyG') { if (!fireJetMissile()) throwGrenade(); } if (e.code==='KeyJ') triggerJobAbility(); if (e.code==='KeyE') {
       if (nearbyLadder && !player.climbingLadder) startLadderClimb(nearbyLadder);
       else if (window._nearbyVehDoor && !player.inVehicle) {
         const dr = window._nearbyVehDoor.door; dr.open = !dr.open; dr.targetAmt = dr.open ? 1 : 0; AudioFX.doorToggle(dr.open);
@@ -8811,7 +9004,11 @@
         ];
         const _pick = _cand.find(([cx, cy]) => cx > 1.2 && cy > 1.2 && cx < _maxE && cy < _maxE && heightAt(cx, cy) <= 0.35 && !hitsSolidProp(cx, cy, 0.25, 0.35)) || _cand[0];
         player.x = _pick[0]; player.y = _pick[1];
-        player.z = heightAt(player.x, player.y);
+        if (v.kind === 'jet' && (v.alt || 0) > 2.0) {
+          player.z = v.alt; player.vz = 0; player.grounded = false;
+        } else {
+          player.z = heightAt(player.x, player.y);
+        }
         player.inVehicle = null; player.vehSeat = -1;
         AudioFX.doorToggle(true);
       } else if (window._nearbyVehDoor) {
@@ -8969,23 +9166,29 @@
     isLocked() { return !!this.getSaved(); }
   };
   const PROTO_COUNTRIES = [
-    { id: 'usa', name: 'United States', flag: '🇺🇸' },
-    { id: 'uk',  name: 'United Kingdom', flag: '🇬🇧' },
-    { id: 'can', name: 'Canada', flag: '🇨🇦' },
-    { id: 'deu', name: 'Germany', flag: '🇩🇪' },
-    { id: 'fra', name: 'France', flag: '🇫🇷' },
-    { id: 'jpn', name: 'Japan', flag: '🇯🇵' },
-    { id: 'kor', name: 'South Korea', flag: '🇰🇷' },
-    { id: 'aus', name: 'Australia', flag: '🇦🇺' },
-    { id: 'bra', name: 'Brazil', flag: '🇧🇷' },
-    { id: 'mex', name: 'Mexico', flag: '🇲🇽' },
-    { id: 'pol', name: 'Poland', flag: '🇵🇱' },
-    { id: 'ukr', name: 'Ukraine', flag: '🇺🇦' },
-    { id: 'ita', name: 'Italy', flag: '🇮🇹' },
-    { id: 'esp', name: 'Spain', flag: '🇪🇸' },
-    { id: 'swe', name: 'Sweden', flag: '🇸🇪' },
-    { id: 'ind', name: 'India', flag: '🇮🇳' }
+    { id: 'usa', name: 'United States',  flag: '🇺🇸', perk: 'AIR SUPREMACY',  desc: '+6% dmg • +1 frag',     dmgMult: 1.06, speedMult: 1.00, armorBonus: 0,  extraGren: 1, extraStun: 0, regen: 0 },
+    { id: 'uk',  name: 'United Kingdom', flag: '🇬🇧', perk: 'SAS PRECISION',  desc: '+8% dmg • +1 stun',     dmgMult: 1.08, speedMult: 1.00, armorBonus: 0,  extraGren: 0, extraStun: 1, regen: 0 },
+    { id: 'can', name: 'Canada',         flag: '🇨🇦', perk: 'NORTHERN GRIT',  desc: '+20 armor • +1.5 HP/s', dmgMult: 1.00, speedMult: 1.00, armorBonus: 20, extraGren: 0, extraStun: 0, regen: 1.5 },
+    { id: 'deu', name: 'Germany',        flag: '🇩🇪', perk: 'IRON BLITZ',     desc: '+18 armor • +6% spd',   dmgMult: 1.00, speedMult: 1.06, armorBonus: 18, extraGren: 0, extraStun: 0, regen: 0 },
+    { id: 'fra', name: 'France',         flag: '🇫🇷', perk: 'RAPID STRIKE',   desc: '+9% spd • +1 stun',     dmgMult: 1.00, speedMult: 1.09, armorBonus: 0,  extraGren: 0, extraStun: 1, regen: 0 },
+    { id: 'jpn', name: 'Japan',          flag: '🇯🇵', perk: 'SHINOBI AGILITY',desc: '+12% spd • +1.5 HP/s',  dmgMult: 1.00, speedMult: 1.12, armorBonus: 0,  extraGren: 0, extraStun: 0, regen: 1.5 },
+    { id: 'kor', name: 'South Korea',    flag: '🇰🇷', perk: 'K-OPS TACTICS',  desc: '+7% spd • +5% dmg',     dmgMult: 1.05, speedMult: 1.07, armorBonus: 0,  extraGren: 0, extraStun: 0, regen: 0 },
+    { id: 'aus', name: 'Australia',      flag: '🇦🇺', perk: 'OUTBACK RANGER', desc: '+15 armor • +1 frag',   dmgMult: 1.00, speedMult: 1.00, armorBonus: 15, extraGren: 1, extraStun: 0, regen: 0 },
+    { id: 'bra', name: 'Brazil',         flag: '🇧🇷', perk: 'JUNGLE STORM',   desc: '+10% spd • +1 frag',    dmgMult: 1.00, speedMult: 1.10, armorBonus: 0,  extraGren: 1, extraStun: 0, regen: 0 },
+    { id: 'mex', name: 'Mexico',         flag: '🇲🇽', perk: 'VANGUARD UNIT',  desc: '+2 HP/s • +1 stun',     dmgMult: 1.00, speedMult: 1.00, armorBonus: 0,  extraGren: 0, extraStun: 1, regen: 2.0 },
+    { id: 'pol', name: 'Poland',         flag: '🇵🇱', perk: 'WINGED HUSSAR',  desc: '+22 armor • +4% dmg',   dmgMult: 1.04, speedMult: 1.00, armorBonus: 22, extraGren: 0, extraStun: 0, regen: 0 },
+    { id: 'ukr', name: 'Ukraine',        flag: '🇺🇦', perk: 'DEFENDER WILL',  desc: '+10% dmg • +10 armor',  dmgMult: 1.10, speedMult: 1.00, armorBonus: 10, extraGren: 0, extraStun: 0, regen: 0 },
+    { id: 'ita', name: 'Italy',          flag: '🇮🇹', perk: 'ALPINI FORCE',   desc: '+8% spd • +12 armor',   dmgMult: 1.00, speedMult: 1.08, armorBonus: 12, extraGren: 0, extraStun: 0, regen: 0 },
+    { id: 'esp', name: 'Spain',          flag: '🇪🇸', perk: 'SOLAR GUARD',    desc: '+2 HP/s • +6% spd',     dmgMult: 1.00, speedMult: 1.06, armorBonus: 0,  extraGren: 0, extraStun: 0, regen: 2.0 },
+    { id: 'swe', name: 'Sweden',         flag: '🇸🇪', perk: 'NORDIC SHIELD',  desc: '+25 starting armor',    dmgMult: 1.00, speedMult: 1.00, armorBonus: 25, extraGren: 0, extraStun: 0, regen: 0 },
+    { id: 'ind', name: 'India',          flag: '🇮🇳', perk: 'MOUNTAIN CORPS', desc: '+15 armor • +1.5 HP/s', dmgMult: 1.00, speedMult: 1.00, armorBonus: 15, extraGren: 0, extraStun: 0, regen: 1.5 }
   ];
+  function getSavedCountryObj() {
+    const saved = PROTOTYPE_COUNTRY_HOOKS.getSaved();
+    if (!saved) return null;
+    const low = String(saved).toLowerCase();
+    return PROTO_COUNTRIES.find(c => c.name.toLowerCase() === low || c.id === low) || null;
+  }
   const PROTO_KINGDOMS = {
     ironvale:   { id: 'ironvale',   name: 'IRONVALE',   tag: 'IRON', suit: '#2563eb', vest: '#1e3a8a', baseX: 42,  baseY: 113, jobs: ['af_leader','af_pilot','heavy_armor','engineer','siege','infantry'] },
     solarion:   { id: 'solarion',   name: 'SOLARION',   tag: 'SOLR', suit: '#d97706', vest: '#78350f', baseX: 184, baseY: 113, jobs: ['af_leader','af_pilot','scout','medic','desert_cmd','support'] },
@@ -8993,21 +9196,21 @@
     redcrest:   { id: 'redcrest',   name: 'REDCREST',   tag: 'REDC', suit: '#dc2626', vest: '#7f1d1d', baseX: 113, baseY: 184, jobs: ['strike_cmd','af_pilot','armor','demolition','infantry','support'] }
   };
   const PROTO_JOB_INFO = {
-    af_leader:    { name: 'AIR FORCE LEADER',  zone: 'AIRFIELD HANGAR',  desc: '+10% speed & wider squad command reach.' },
-    af_pilot:     { name: 'AIR FORCE PILOT',   zone: 'AIRFIELD RUNWAY',  desc: '+15% speed, high-airspace 120m access.' },
-    scout:        { name: 'SCOUT',             zone: 'OVERLOOK RIDGE',   desc: '+22% sprint speed & fast recon.' },
-    arctic_recon: { name: 'ARCTIC RECON',      zone: 'FROST RIDGE',      desc: 'Frostguard unique: +22% speed stealth scout.' },
-    infantry:     { name: 'GROUND INFANTRY',   zone: 'COMMAND POST',     desc: 'Balanced frontline fighter for your kingdom.' },
-    desert_cmd:   { name: 'DESERT COMMANDO',   zone: 'SOLARION BASE',    desc: 'Solarion unique: agile raid specialist.' },
-    armor:        { name: 'ARMOR / DRIVER',    zone: 'MOTOR POOL LOT',   desc: '+35 starting armor & car mastery.' },
-    heavy_armor:  { name: 'HEAVY ARMOR',       zone: 'IRONVALE DEPOT',   desc: 'Ironvale unique: +35 heavy plating.' },
-    engineer:     { name: 'ENGINEER',          zone: 'MOTOR POOL BAY',   desc: 'Auto-regenerates +2.5 armor/sec.' },
-    cryo_eng:     { name: 'CRYO ENGINEER',     zone: 'FROSTGUARD LAB',   desc: 'Frostguard unique: +2.5 armor/sec regen.' },
-    medic:        { name: 'FIELD MEDIC',       zone: 'FIELD HOSPITAL',   desc: 'Passively heals +5 HP/sec in battle.' },
-    support:      { name: 'TACTICAL SUPPORT',  zone: 'COMMAND POST',     desc: '+14% weapon damage & supply edge.' },
-    siege:        { name: 'SIEGE SPECIALIST',  zone: 'IRONVALE WALL',    desc: 'Ironvale unique: +14% heavy damage.' },
-    demolition:   { name: 'DEMOLITIONIST',     zone: 'REDCREST GATE',    desc: 'Redcrest unique: +14% blast damage.' },
-    strike_cmd:   { name: 'STRIKE COMMANDER',  zone: 'REDCREST KEEP',    desc: 'Redcrest unique: +14% lead assault power.' }
+    af_leader:    { name: 'AIR FORCE LEADER',  zone: 'AIRFIELD HANGAR',  ability: 'UAV SWEEP',    cd: 18, desc: '+10% speed • [J] 10s enemy radar sweep.' },
+    af_pilot:     { name: 'AIR FORCE PILOT',   zone: 'AIRFIELD RUNWAY',  ability: 'JET BOOST',    cd: 10, desc: '+15% speed • [J] vertical air boost.' },
+    scout:        { name: 'SCOUT',             zone: 'OVERLOOK RIDGE',   ability: 'RECON DASH',   cd: 8,  desc: '+22% speed • [J] dash + 5s radar ping.' },
+    arctic_recon: { name: 'ARCTIC RECON',      zone: 'FROST RIDGE',      ability: 'STEALTH DASH', cd: 8,  desc: '+22% speed • [J] dash + 5s radar ping.' },
+    infantry:     { name: 'GROUND INFANTRY',   zone: 'COMMAND POST',     ability: 'ADRENALINE',   cd: 14, desc: 'Balanced • [J] +25 HP & instant reload.' },
+    desert_cmd:   { name: 'DESERT COMMANDO',   zone: 'SOLARION BASE',    ability: 'RAID SURGE',   cd: 13, desc: 'Raider • [J] +25 HP & instant reload.' },
+    armor:        { name: 'ARMOR / DRIVER',    zone: 'MOTOR POOL LOT',   ability: 'ARMOR SURGE',  cd: 16, desc: '+35 armor, 1.28× drive • [J] +45 armor.' },
+    heavy_armor:  { name: 'HEAVY ARMOR',       zone: 'IRONVALE DEPOT',   ability: 'IRON PLATE',   cd: 16, desc: '+35 armor, 1.28× drive • [J] +45 armor.' },
+    engineer:     { name: 'ENGINEER',          zone: 'MOTOR POOL BAY',   ability: 'FIELD REPAIR', cd: 15, desc: '+20 armor, +2.5/s • [J] +35 armor & tune car.' },
+    cryo_eng:     { name: 'CRYO ENGINEER',     zone: 'FROSTGUARD LAB',   ability: 'CRYO SHIELD',  cd: 15, desc: '+20 armor, +2.5/s • [J] +35 armor & tune car.' },
+    medic:        { name: 'FIELD MEDIC',       zone: 'FIELD HOSPITAL',   ability: 'HEAL PULSE',   cd: 14, desc: '+5 HP/s • [J] heal self & nearby allies +45.' },
+    support:      { name: 'TACTICAL SUPPORT',  zone: 'COMMAND POST',     ability: 'SUPPLY DROP',  cd: 18, desc: '+14% dmg • [J] refill mag + frag & stun.' },
+    siege:        { name: 'SIEGE SPECIALIST',  zone: 'IRONVALE WALL',    ability: 'AMMO CRATE',   cd: 18, desc: '+14% dmg • [J] refill mag + frag & stun.' },
+    demolition:   { name: 'DEMOLITIONIST',     zone: 'REDCREST GATE',    ability: 'BLAST PACK',   cd: 18, desc: '+14% dmg • [J] refill mag + frag & stun.' },
+    strike_cmd:   { name: 'STRIKE COMMANDER',  zone: 'REDCREST KEEP',    ability: 'STRIKE SUPPLY',cd: 18, desc: '+14% dmg • [J] refill mag + frag & stun.' }
   };
   let _protoWaitInterval = null;
   function startProto10sMatchmaking() {
@@ -9046,6 +9249,59 @@
     renderPrototypeList();
     if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
   });
+  function triggerJobAbility() {
+    if (player.inVehicle && player.inVehicle.kind === 'jet') { fireJetMissile(); return; }
+    if (state !== 'playing' || player.hp <= 0 || match.startCountdown > 0 || !map || !map.isNeighborhood || !player.jobId || typeof PROTO_JOB_INFO === 'undefined') return;
+    if (player.jobAbilityCd > 0.05) { showToast(`ABILITY READY IN ${Math.ceil(player.jobAbilityCd)}s`, 1.2); return; }
+    const _jid = player.jobId, _ji = PROTO_JOB_INFO[_jid];
+    if (!_ji) return;
+    player.jobAbilityCd = _ji.cd || 14;
+    if (_jid === 'af_leader') {
+      player.uavTimer = Math.max(player.uavTimer || 0, 10.0);
+      showToast('UAV SWEEP: ENEMIES REVEALED (10s)', 2.4);
+    } else if (_jid === 'af_pilot') {
+      player.vz = 13.5; player.grounded = false;
+      showToast('JET BOOST ENGAGED!', 1.8);
+    } else if (_jid === 'scout' || _jid === 'arctic_recon') {
+      const ca = Math.cos(player.angle), sa = Math.sin(player.angle);
+      const tx = player.x + ca * 4.2, ty = player.y + sa * 4.2;
+      if (tx > 2 && ty > 2 && tx < map.grid.length - 2 && ty < map.grid.length - 2 && heightAt(tx, ty) <= 0.45 && !hitsSolidProp(tx, ty, player.z, 0.35)) { player.x = tx; player.y = ty; }
+      player.uavTimer = Math.max(player.uavTimer || 0, 5.0);
+      showToast('RECON DASH + 5s PING!', 1.8);
+    } else if (_jid === 'medic') {
+      player.hp = Math.min(player.maxHp, player.hp + 45);
+      let healed = 0;
+      for (const bt of bots) {
+        if (bt.hp > 0 && bt.kingdom === player.kingdom && Math.hypot(bt.x - player.x, bt.y - player.y) < 18) {
+          bt.hp = Math.min(bt.maxHp || 100, bt.hp + 45); healed++;
+        }
+      }
+      showToast(`HEAL PULSE: +45 HP (${healed} ALLIES)`, 2.2);
+    } else if (_jid === 'armor' || _jid === 'heavy_armor') {
+      player.armor = Math.min(100, (player.armor || 0) + 45);
+      showToast('ARMOR SURGE: +45 PLATING', 2.0);
+    } else if (_jid === 'engineer' || _jid === 'cryo_eng') {
+      player.armor = Math.min(100, (player.armor || 0) + 35);
+      let tuned = false;
+      for (const v of vehicles) {
+        if (Math.hypot(v.x - player.x, v.y - player.y) < 6) { v.speed = 0; tuned = true; }
+      }
+      showToast(tuned ? 'FIELD REPAIR: +35 ARMOR & CAR TUNED' : 'FIELD REPAIR: +35 ARMOR', 2.2);
+    } else if (_jid === 'support' || _jid === 'siege' || _jid === 'demolition' || _jid === 'strike_cmd') {
+      const w = WEAPONS[player.weaponIdx];
+      if (w) player.ammo[player.weaponIdx] = w.mag;
+      player.grenades = Math.min(6, (player.grenades || 0) + 1);
+      player.stuns = Math.min(6, (player.stuns || 0) + 1);
+      showToast('SUPPLY DROP: MAG FULL +1 FRAG +1 STUN', 2.4);
+    } else {
+      player.hp = Math.min(player.maxHp, player.hp + 25);
+      const w = WEAPONS[player.weaponIdx];
+      if (w) player.ammo[player.weaponIdx] = w.mag;
+      showToast('ADRENALINE: +25 HP & RELOADED', 2.0);
+    }
+    updateHUD();
+  }
+  if ($('job-ability-btn')) $('job-ability-btn').addEventListener('click', (e) => { e.stopPropagation(); triggerJobAbility(); });
   let _micStream = null;
   if ($('mic-btn')) $('mic-btn').addEventListener('click', async () => {
     const lbl = $('mic-btn-label'), btn = $('mic-btn');
@@ -9149,11 +9405,12 @@
       for (const c of PROTO_COUNTRIES) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'btn-sec';
-        b.style.cssText = 'padding:8px 6px;font-size:11.5px;display:flex;align-items:center;gap:6px;justify-content:center;';
-        b.textContent = `${c.flag} ${c.name}`;
+        b.style.cssText = 'padding:8px 6px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;justify-content:center;text-align:center;';
+        b.innerHTML = `<span style="font-size:12px;font-weight:800;">${c.flag} ${c.name}</span><span style="font-family:var(--mono);font-size:9px;color:#38bdf8;">${c.perk}</span><span style="font-size:9.5px;color:#cbd5e1;">${c.desc}</span>`;
         b.addEventListener('click', () => {
           protoState.pendingCountry = c;
           if ($('proto-confirm-title')) $('proto-confirm-title').textContent = `SAVE ${c.flag} ${c.name.toUpperCase()}?`;
+          if ($('proto-confirm-desc')) $('proto-confirm-desc').textContent = `Doctrine: ${c.perk} (${c.desc}). Save permanently for every visit on this link?`;
           if ($('proto-country-overlay')) $('proto-country-overlay').classList.add('hidden');
           if ($('proto-confirm-overlay')) $('proto-confirm-overlay').classList.remove('hidden');
         });
@@ -9163,8 +9420,9 @@
     if ($('proto-country-overlay')) $('proto-country-overlay').classList.remove('hidden');
   }
   function openProtoJobScreen() {
-    const saved = PROTOTYPE_COUNTRY_HOOKS.getSaved() || 'UNSET';
-    if ($('proto-job-kicker')) $('proto-job-kicker').textContent = `PROTOTYPE 01 • ${saved.toUpperCase()} • STEP 2 OF 2`;
+    const _sc = (typeof getSavedCountryObj === 'function') ? getSavedCountryObj() : null;
+    const saved = _sc ? `${_sc.flag} ${_sc.name.toUpperCase()} (${_sc.perk}: ${_sc.desc})` : (PROTOTYPE_COUNTRY_HOOKS.getSaved() || 'UNSET').toUpperCase();
+    if ($('proto-job-kicker')) $('proto-job-kicker').textContent = `PROTOTYPE 01 • ${saved} • STEP 2 OF 2`;
     const grid = $('proto-job-grid');
     const deployBtn = $('proto-job-deploy');
     if (grid) {
@@ -9240,6 +9498,7 @@
     const _depBtn = $('proto-job-deploy');
     if (_depBtn) { _depBtn.disabled = true; _depBtn.textContent = 'DEPLOYING...'; }
     showToast('DEPLOYING KINGDOMS WARZONE...', 2.0);
+    if (typeof requestPointerLockSafe === 'function') requestPointerLockSafe();
     // Let the browser repaint the closed modal BEFORE building the 226x226 WebGL mesh
     requestAnimationFrame(() => setTimeout(() => {
       try {
@@ -9903,7 +10162,7 @@
             if (!v || (player.inVehicle === v && player.vehSeat === 0)) continue;
             v.x += (sv.x - v.x) * 0.45;
             v.y += (sv.y - v.y) * 0.45;
-            v.angle = sv.a; v.speed = sv.s;
+            v.angle = sv.a; v.speed = sv.s; if (sv.alt !== undefined) v.alt = sv.alt;
             v.steerAngle = sv.st; v.wheelRot = sv.wr;
             if (Array.isArray(sv.occ)) v.occupants = sv.occ;
             if (Array.isArray(sv.dr)) {
