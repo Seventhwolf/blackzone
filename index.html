@@ -355,6 +355,15 @@
 
     <div class="hud-top-right">
       <div class="hud-actions">
+        <button class="ctrl-toggle-btn" id="mic-btn" type="button" title="Toggle Microphone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+            <line x1="8" y1="23" x2="16" y2="23"></line>
+          </svg>
+          <span id="mic-btn-label" style="font-size:9px;margin-left:3px;">MIC</span>
+        </button>
         <button class="ctrl-toggle-btn" id="hud-ctrl-btn" type="button" title="Switch to PlayStation Controller">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2" y="6" width="20" height="12" rx="5"></rect>
@@ -620,6 +629,16 @@
     <div id="proto-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
     <div style="border:1px dashed rgba(255,255,255,0.18);border-radius:10px;padding:10px 12px;margin-bottom:14px;text-align:center;color:#94a3b8;font-size:11px;letter-spacing:0.06em;">+ FUTURE PROTOTYPES WILL APPEAR HERE</div>
     <button class="btn-sec" id="proto-close" type="button" style="width:100%;">CLOSE</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="proto-wait-overlay" style="z-index:48;">
+  <div class="menu-card" style="max-width:390px;text-align:center;">
+    <div class="brand-kicker" style="color:#38bdf8;">PROTOTYPE 01 • MATCHMAKING</div>
+    <h2 class="brand-title" style="font-size:24px;margin-bottom:6px;">WAITING FOR PARTNER</h2>
+    <div id="proto-wait-timer" style="font-family:var(--mono);font-size:44px;font-weight:800;color:#22c55e;margin:8px 0;">10s</div>
+    <p id="proto-wait-msg" style="font-size:12px;color:#cbd5e1;margin:0 0 16px;line-height:1.45;">Looking for another passcode-verified (6665) computer or phone. If no partner joins in 10 seconds, you'll return to the Prototype Lab.</p>
+    <button class="btn-sec" id="proto-wait-cancel" type="button" style="width:100%;">CANCEL</button>
   </div>
 </div>
 
@@ -1390,8 +1409,8 @@
 
   // --- PROTOTYPE 01: Giant War-Torn City Neighborhood (64x64, 1–2 Story Homes, NO Skyscrapers!) ---
   function buildNeighborhoodMap() {
-    const N = 202; // 10x ground area of 64x64 (40,804 tiles vs 4,096) — smooth on PC & Phone!
-    const BOUND_H = 42.0; // 10x taller boundary wall (4.2m -> 42.0m), rendered invisible & red-highlighted
+    const N = 226; // 25% BIGGER than 202x202 (51,076 tiles!) — massive giant world!
+    const BOUND_H = 120.0; // VERY TALL 120m airspace ceiling for Air Force flying inside red boundary walls
     const g = Array.from({ length: N }, (_, r) =>
       Array.from({ length: N }, (_, c) => (r === 0 || c === 0 || r === N - 1 || c === N - 1 ? 1 : 0))
     );
@@ -1411,7 +1430,7 @@
     let _seed = 133742;
     const rnd = () => { _seed = (_seed * 1664525 + 1013904223) >>> 0; return _seed / 4294967296; };
 
-    const CX = 101, CY = 101;
+    const CX = 113, CY = 113;
     const putBox = (x0, y0, x1, y1, cell, hh, isRoof = false, rH = 0) => {
       for (let r = y0; r <= y1; r++) {
         for (let c = x0; c <= x1; c++) {
@@ -1588,6 +1607,29 @@
     richProps.push({ k: 'sandbag', x: CX + 3.6, y: CY + 3.6, s: 1.2, col: '#a89878' });
     richProps.push({ k: 'tower',   x: CX + 1.8, y: CY - 1.8, s: 1.2, col: '#64748b' });
 
+    // --- 3b. Mountains, Rolling Hills & Open Fields ---
+    const mtnSpots = [
+      [26, 26, 14, 16], [N - 26, 26, 14, 18], [26, N - 26, 15, 15], [N - 26, N - 26, 16, 20],
+      [62, 18, 10, 12], [N - 62, 18, 11, 13], [18, N - 68, 10, 11], [N - 18, N - 68, 11, 14]
+    ];
+    for (const [mx, my, mr, mh] of mtnSpots) {
+      richProps.push({ k: 'mountain', x: mx, y: my, r: mr, h: mh, col: '#57534e' });
+    }
+    for (const [hx, hy, hr, hh] of [
+      [CX, 40, 9.5, 2.8], [CX, N - 40, 10.5, 3.1], [40, CY, 9.0, 2.4], [N - 40, CY, 9.5, 2.6],
+      [78, 32, 7.5, 2.2], [N - 78, N - 32, 8.0, 2.5], [78, N - 32, 7.5, 2.1], [N - 78, 32, 8.0, 2.4]
+    ]) {
+      richProps.push({ k: 'hill', x: hx, y: hy, r: hr, h: hh, col: '#4d6b3c' });
+    }
+    for (const [fx, fy, frx, fry, fcol] of [
+      [74, 180, 22, 14, '#4c6638'], [152, 180, 24, 14, '#5a6b39'],
+      [74, 46, 20, 12, '#6b6639'], [152, 46, 20, 12, '#4d623a'],
+      [36, 78, 14, 22, '#53683b'], [190, 78, 14, 22, '#63683a'],
+      [36, 148, 14, 22, '#4f6438'], [190, 148, 14, 22, '#5d6b38']
+    ]) {
+      groundPatches.push({ x: fx, y: fy, rx: frx, ry: fry, col: fcol, z: 0.008 });
+    }
+
     // --- 4. Bomb Craters & Scorch Marks ---
     for (let i = 0; i < 24; i++) {
       const cx = 28 + rnd() * (N - 56), cy = 28 + rnd() * (N - 56);
@@ -1660,7 +1702,7 @@
     const spBlue = [[98.5,20.5],[24.5,CY],[CX,CY],[CX,170.5],[175.5,CY]];
     const spRed  = [[146,68],[146,132],[56,68],[56,132],[122,94]];
     return {
-      name: 'BOMBED NEIGHBORHOOD', desc: 'Prototype 01 • 10x Giant 202×202 War-Torn Map • Invisible 42m Red Walls • Dirt, Rocks & Realistic Props',
+      name: 'KINGDOMS WARZONE', desc: 'Prototype 01 • Giant 226×226 Map (Mountains, Hills & Fields) • 120m Airspace • Kingdoms vs. Kingdoms (Last Standing Wins)',
       skyTop: '#3e3a36', skyBot: '#8b7d6b', ceilTop: '#564d44', ceilBot: '#3a342e',
       fogColor: [118, 108, 96], palette: 'dust', isNeighborhood: true, invisibleBoundary: true, boundaryHeight: BOUND_H,
       grid: g, heights: h, roofs, roofH, houseDoors, winStyleGrid,
@@ -1669,12 +1711,8 @@
       spawnsBlue: spBlue,
       spawnsRed:  spRed,
       spawns: spBlue.concat(spRed),
-      flags: [
-        { id: 'A', x: CX, y: CY, owner: 'neutral', prog: 0 },
-        { id: 'B', x: 144.5, y: 74.5, owner: 'neutral', prog: 0 },
-        { id: 'C', x: 56.5, y: 128.5, owner: 'neutral', prog: 0 }
-      ],
-      bots: 8
+      flags: [], // Capture the Flag removed — Prototype 01 is Last Kingdom Standing!
+      bots: 12
     };
   }
   const MAPS = {
@@ -3715,8 +3753,8 @@
         const gearOpts   = ['#475569', '#6b5b47', '#52525b', '#7c6a52', '#334155', '#5c5346'];
         const skins      = ['#d8a982', '#c29064', '#a97349', '#7d5131', '#55341e'];
 
-        const suit = _green ? '#16a34a' : b.hitFlash > 0 ? '#f87171' : isAlly ? allySuits[vStyle] : isSolo ? soloSuits[vStyle] : enemySuits[vStyle];
-        const vest = _green ? '#14532d' : b.hitFlash > 0 ? '#dc2626' : vestOpts[(vStyle + 1) % vestOpts.length];
+        const suit = _green ? '#16a34a' : b.hitFlash > 0 ? '#f87171' : b.kingdomColor ? b.kingdomColor : isAlly ? allySuits[vStyle] : isSolo ? soloSuits[vStyle] : enemySuits[vStyle];
+        const vest = _green ? '#14532d' : b.hitFlash > 0 ? '#dc2626' : b.kingdomVest ? b.kingdomVest : vestOpts[(vStyle + 1) % vestOpts.length];
         const gear = _green ? '#4ade80' : isAlly ? '#3b526b' : gearOpts[(vStyle + 2) % gearOpts.length];
         const accent = _green ? '#86efac' : isAlly ? '#38bdf8' : isSolo ? '#fbbf24' : '#f97316';
         const visor = _green ? '#bbf7d0' : isAlly ? '#0ea5e9' : isSolo ? '#facc15' : '#ef4444';
@@ -4256,7 +4294,8 @@
       };
       const e0 = 1.0, e1 = N - 1.0;
       // Glowing red horizontal laser/highlight bars every 6m up to 42m (10x taller!)
-      for (let z = 0.25; z <= H; z += (z < 1 ? 5.75 : 6.0)) {
+      const _zStep = H > 60 ? 15.0 : 6.0;
+      for (let z = 0.25; z <= H; z += (z < 1 ? _zStep - 0.25 : _zStep)) {
         const th = z < 1 ? 0.24 : (z >= H - 1 ? 0.38 : 0.16);
         const col = (z < 1 || z >= H - 1) ? '#ff2a2a' : '#ef4444';
         addBeam(e0,e0,z, e1,e0,z, th, col);
@@ -4350,6 +4389,16 @@
             } else if (rp.k === 'tower') {
               addBox(x-0.45*s, y-0.45*s, 0, x+0.45*s, y+0.45*s, 6.5*s, rp.col);
               addBox(x-0.12, y-0.12, 6.5*s, x+0.12, y+0.12, 10.5*s, '#ef4444', 0.85);
+            } else if (rp.k === 'mountain') {
+              const mr = rp.r || 12, mh = rp.h || 16;
+              addBox(x - mr, y - mr, 0, x + mr, y + mr, mh * 0.34, '#4b4641');
+              addBox(x - mr*0.72, y - mr*0.72, mh*0.32, x + mr*0.72, y + mr*0.72, mh * 0.66, '#57534e');
+              addBox(x - mr*0.44, y - mr*0.44, mh*0.64, x + mr*0.44, y + mr*0.44, mh * 0.88, '#78716c');
+              addBox(x - mr*0.20, y - mr*0.20, mh*0.86, x + mr*0.20, y + mr*0.20, mh, '#e2e8f0');
+            } else if (rp.k === 'hill') {
+              const hr = rp.r || 9, hh = rp.h || 2.5;
+              addBox(x - hr, y - hr*0.85, 0, x + hr, y + hr*0.85, hh * 0.5, rp.col);
+              addBox(x - hr*0.62, y - hr*0.52, hh*0.48, x + hr*0.62, y + hr*0.52, hh, '#5e7d47');
             } else if (rp.k === 'radar') {
               addBox(x-0.55*s, y-0.55*s, 0, x+0.55*s, y+0.55*s, 2.8*s, '#475569');
               addBox(x-1.2*s, y-0.25*s, 2.8*s, x+1.2*s, y+0.25*s, 4.4*s, rp.col);
@@ -5288,6 +5337,35 @@
     const sp = spawnArr[spIdx];
     const _jobSp = (map && map.isNeighborhood && map.jobSpawns && typeof protoState !== 'undefined' && protoState.selectedJob && map.jobSpawns[protoState.selectedJob]) ? map.jobSpawns[protoState.selectedJob] : null;
     if (_jobSp) { player.x = _jobSp.x; player.y = _jobSp.y; } else { player.x = sp[0]; player.y = sp[1]; }
+    if (map && map.isNeighborhood && typeof PROTO_KINGDOMS !== 'undefined') {
+      const _pk = PROTO_KINGDOMS[protoState.selectedKingdom] || PROTO_KINGDOMS.ironvale;
+      player.kingdom = _pk.id;
+      player.kingdomName = _pk.name;
+      const _jid = protoState.selectedJob || 'infantry';
+      player.jobId = _jid;
+      player.jobSpeedMult = (_jid === 'scout' || _jid === 'arctic_recon') ? 1.22 : (_jid === 'af_pilot' ? 1.15 : (_jid === 'af_leader' ? 1.10 : 1.0));
+      player.jobDmgMult = (_jid === 'support' || _jid === 'siege' || _jid === 'demolition' || _jid === 'strike_cmd') ? 1.14 : 1.0;
+      player.jobArmorBonus = (_jid === 'armor' || _jid === 'heavy_armor') ? 35 : ((_jid === 'engineer' || _jid === 'cryo_eng') ? 20 : 0);
+      player.jobRegen = (_jid === 'medic') ? 5.0 : ((_jid === 'engineer' || _jid === 'cryo_eng') ? 2.5 : 0);
+      player.armor = Math.min(100, (player.armor || 0) + player.jobArmorBonus);
+      const _kKeys = Object.keys(PROTO_KINGDOMS);
+      for (const kk of _kKeys) {
+        const kd = PROTO_KINGDOMS[kk];
+        for (let bi = 0; bi < 3; bi++) {
+          const sx = kd.baseX + (bi - 1) * 5.5, sy = kd.baseY + (bi % 2 === 0 ? -3.5 : 3.5);
+          spawnBot(kk === player.kingdom ? 'blue' : 'red', [sx, sy], `${kd.tag}-${bi + 1}`, 'atk');
+          const nb = bots[bots.length - 1];
+          if (nb) {
+            nb.kingdom = kd.id;
+            nb.kingdomName = kd.name;
+            nb.kingdomColor = kd.suit;
+            nb.kingdomVest = kd.vest;
+          }
+        }
+      }
+      match.kingdomEliminated = {};
+      showToast(`${_pk.name} • ${(_jid || 'INFANTRY').toUpperCase().replace('_',' ')} DEPLOYED`, 2.6);
+    }
     player.z = heightAt(player.x, player.y);
     player.vz = 0; player.vx = 0; player.vy = 0; player.grounded = true;
     player.crouching = false; player.crouchAmt = 0; player.sliding = false; player.mantling = false; player.climbingLadder = false; player.ladderData = null; nearbyLadder = null;
@@ -5331,6 +5409,7 @@
       return Math.random() < 0.22 ? (Math.random() < 0.5 ? 'hider' : 'def') : 'atk';
     };
     const spawnTeam = (team, count, offset, spawns) => {
+      if (map && map.isNeighborhood) return; // Prototype 01 spawns its 12 distinct Kingdom bots exclusively
       for (let i = 0; i < count; i++) {
         const arch = pickArch(i, count);
         spawnBot(team, spawns[(offset + i) % spawns.length], botNameForTeam(team, i), arch === 'atk' ? 'atk' : 'def', arch);
@@ -5367,7 +5446,7 @@
       match.lastStandTotal = totalHumans + soloBots;
       for (let i = 0; i < soloBots; i++) {
         const arch = i < 2 ? 'sniper' : (i < 4 ? 'hider' : (i < 6 ? 'def' : 'atk'));
-        spawnBot('solo', map.spawns[(totalHumans + i) % map.spawns.length], BOT_NAMES_SOLO[i % BOT_NAMES_SOLO.length], arch === 'atk' ? 'atk' : 'def', arch);
+        if (!(map && map.isNeighborhood)) spawnBot('solo', map.spawns[(totalHumans + i) % map.spawns.length], BOT_NAMES_SOLO[i % BOT_NAMES_SOLO.length], arch === 'atk' ? 'atk' : 'def', arch);
       }
       $('lbl-p1').textContent = 'KILLS'; $('lbl-mid').textContent = config.mode==='laststand' ? 'LAST' : 'ALIVE'; $('lbl-p2').textContent = 'LEFT';
       showBanner(config.mode==='laststand' ? 'LAST STAND — NO RESPAWNS • LAST ALIVE WINS' : 'SOLOS FREE-FOR-ALL — RESPAWNS ON • FIRST TO 45');
@@ -6029,14 +6108,14 @@
       if (closestPeer) {
         hitAny = true;
         const fall = Math.max(0.5, 1 - (closestDist / w.range) * 0.35);
-        const dmg = devTest.oneShot ? 9999 : Math.round(w.damage * (peerHs ? 1.95 : 1) * fall);
+        const dmg = devTest.oneShot ? 9999 : Math.round(w.damage * (player.jobDmgMult || 1) * (peerHs ? 1.95 : 1) * fall);
         dmgPopups.push({ x: closestPeer.x, y: closestPeer.y, z: closestPeer.z || 0, val: dmg, crit: peerHs, life: 0.65, maxLife: 0.65 });
         if (peerHs) hitCrit = true;
         sendNet({ type: 'hit', targetId: closestPeerId, dmg, hs: peerHs, fromName: onlineState.myName, fromX: player.x, fromY: player.y, weapon: w.name });
       } else if (closest) {
         hitAny = true;
         const fall = Math.max(0.5, 1 - (closestDist / w.range) * 0.35);
-        const dmg = devTest.oneShot ? 9999 : Math.round(w.damage * (hs ? 1.95 : 1) * fall);
+        const dmg = devTest.oneShot ? 9999 : Math.round(w.damage * (player.jobDmgMult || 1) * (hs ? 1.95 : 1) * fall);
         closest.hp -= dmg; closest.hitFlash = 0.16;
         dmgPopups.push({ x: closest.x, y: closest.y, z: closest.z, val: dmg, crit: hs, life: 0.65, maxLife: 0.65 });
         if (hs) hitCrit = true;
@@ -6267,6 +6346,32 @@
       }
     }
 
+    if (map && map.isNeighborhood && state === 'playing') {
+      if (player.jobRegen && player.hp > 0) {
+        if (player.jobId === 'medic' && player.hp < player.maxHp) player.hp = Math.min(player.maxHp, player.hp + player.jobRegen * dt);
+        else if ((player.jobId === 'engineer' || player.jobId === 'cryo_eng') && player.armor < 100) player.armor = Math.min(100, player.armor + player.jobRegen * dt);
+      }
+      if (typeof PROTO_KINGDOMS !== 'undefined') {
+        const alive = { ironvale: 0, solarion: 0, frostguard: 0, redcrest: 0 };
+        if (player.hp > 0 && player.kingdom && alive[player.kingdom] !== undefined) alive[player.kingdom]++;
+        for (const bt of bots) {
+          if (bt.hp > 0 && bt.kingdom && alive[bt.kingdom] !== undefined) alive[bt.kingdom]++;
+        }
+        const standing = Object.keys(alive).filter(k => alive[k] > 0);
+        if (!match.kingdomEliminated) match.kingdomEliminated = {};
+        for (const k of Object.keys(alive)) {
+          if (alive[k] === 0 && !match.kingdomEliminated[k]) {
+            match.kingdomEliminated[k] = true;
+            showToast(`${PROTO_KINGDOMS[k].name} ELIMINATED!`, 2.8);
+          }
+        }
+        if (standing.length === 1 && !pendingWinReason) {
+          pendingWinReason = `${PROTO_KINGDOMS[standing[0]].name} WINS — LAST KINGDOM STANDING!`;
+          showToast(pendingWinReason, 4.0);
+          if (typeof endMatch === 'function') endMatch(standing[0] === player.kingdom, pendingWinReason);
+        }
+      }
+    }
     if (match.startCountdown > 0) {
       match.startCountdown = Math.max(0, match.startCountdown - dt);
       const sec = Math.ceil(match.startCountdown);
@@ -6387,7 +6492,7 @@
       if (Math.abs(padMove.y)>0.05) fwd+=-padMove.y; if (Math.abs(padMove.x)>0.05) str+=padMove.x;
       const moving = Math.hypot(fwd,str)>0.05;
       player.sprinting = Boolean((keys['ShiftLeft']||keys['ShiftRight']||padSprintToggle||phoneRunToggle)&&fwd>0.3&&!player.ads&&!player.crouching&&player.grounded);
-      const spd = player.moveSpeed * (devTest.superSpeed ? 2.4 : 1) * (player.crouching?0.56:player.ads?0.62:player.sprinting?2.35*(config.perk==='light'?1.14:1):1);
+      const spd = player.moveSpeed * (player.jobSpeedMult || 1) * (devTest.superSpeed ? 2.4 : 1) * (player.crouching?0.56:player.ads?0.62:player.sprinting?2.35*(config.perk==='light'?1.14:1):1);
       let tvx=0, tvy=0;
       if (moving) {
         const len=Math.max(1,Math.hypot(fwd,str)); fwd/=len; str/=len;
@@ -6395,7 +6500,7 @@
         tvx=(c*fwd-s*str)*spd; tvy=(s*fwd+c*str)*spd;
         player.bob+=dt*(player.sprinting?18:9.5);
         footstepTimer-=dt;
-        if(footstepTimer<=0&&player.grounded&&!player.crouching){ AudioFX.footstep(player.z>0.4,player.sprinting); footstepTimer=player.sprinting?0.22:0.44; }
+        if(!player.inVehicle&&footstepTimer<=0&&player.grounded&&!player.crouching){ AudioFX.footstep(player.z>0.4,player.sprinting); footstepTimer=player.sprinting?0.22:0.44; }
       }
       const b=Math.min(1,dt*(moving?14:12)); player.vx+=(tvx-player.vx)*b; player.vy+=(tvy-player.vy)*b;
       if(Math.hypot(player.vx,player.vy)>0.02) moveWithCollision(player,player.vx*dt,player.vy*dt,0.24);
@@ -6541,8 +6646,8 @@
       : `[□ / E] OPEN DOOR`;
     else if (canMantleTarget) contextPrompt.textContent = `DOUBLE-TAP [✕ / SPACE] CLIMB ONTO (${canMantleTarget.z.toFixed(1)}m)`;
 
-    // --- Capture the Flag Logic ---
-    if (config.mode === 'ctf') {
+    // --- Capture the Flag Logic (mini-game only — disabled in Prototype 01 Kingdoms mode) ---
+    if (config.mode === 'ctf' && !(map && map.isNeighborhood)) {
       const bf = match.blueFlag, rf = match.redFlag;
       const myT = player.team === 'red' ? 'red' : 'blue';
       const ownFlag = myT === 'red' ? rf : bf;
@@ -6776,6 +6881,10 @@
       // Find nearest valid hostile target!
       let target = null, bestD = 30;
       const isHostile = other => {
+        if (b.kingdom && map && map.isNeighborhood) {
+          const ok = (other === player) ? (player.kingdom || 'ironvale') : other.kingdom;
+          return !!(ok && ok !== b.kingdom);
+        }
         if (b.team === 'solo') return other !== b;
         if (other === player) return b.team !== (player.team || 'blue');
         return other.team !== b.team;
@@ -8836,7 +8945,7 @@
   function closeAllDevOverlays() {
     $('dev-pin-overlay').classList.add('hidden');
     $('dev-panel-overlay').classList.add('hidden');
-    for (const id of ['proto-overlay','proto-country-overlay','proto-confirm-overlay','proto-job-overlay']) { if ($(id)) $(id).classList.add('hidden'); }
+    for (const id of ['proto-overlay','proto-wait-overlay','proto-country-overlay','proto-confirm-overlay','proto-job-overlay']) { if ($(id)) $(id).classList.add('hidden'); }
   }
   // --- Prototype Lab Registry & Permanent Country Storage Hooks (Passcode: 6665) ---
   const COUNTRY_STORAGE_KEY = 'bz_country_v1';
@@ -8863,18 +8972,91 @@
     { id: 'swe', name: 'Sweden', flag: '🇸🇪' },
     { id: 'ind', name: 'India', flag: '🇮🇳' }
   ];
-  const PROTO_JOBS = [
-    { id: 'af_leader', name: 'AIR FORCE LEADER', zone: 'AIRFIELD HANGAR', desc: 'Coordinate pilots & ground crew launch.' },
-    { id: 'af_pilot',  name: 'AIR FORCE PILOT',  zone: 'AIRFIELD RUNWAY', desc: 'Fly air support with Air Force Leader.' },
-    { id: 'scout',     name: 'SCOUT',            zone: 'OVERLOOK RIDGE',  desc: 'Recon streets & mark enemies early.' },
-    { id: 'infantry',  name: 'GROUND INFANTRY',  zone: 'COMMAND POST',    desc: 'Lead house-to-house street fighting.' },
-    { id: 'armor',     name: 'ARMOR / DRIVER',   zone: 'MOTOR POOL LOT',  desc: 'Operate SUVs, buggies & troop trucks.' },
-    { id: 'engineer',  name: 'ENGINEER',         zone: 'MOTOR POOL BAY',  desc: 'Repair vehicles & reinforce checkpoints.' },
-    { id: 'medic',     name: 'FIELD MEDIC',      zone: 'FIELD HOSPITAL',  desc: 'Stabilize squadmates under fire.' },
-    { id: 'support',   name: 'TACTICAL SUPPORT', zone: 'COMMAND POST',    desc: 'Supply ammo, cover fire & call-ins.' }
-  ];
+  const PROTO_KINGDOMS = {
+    ironvale:   { id: 'ironvale',   name: 'IRONVALE',   tag: 'IRON', suit: '#2563eb', vest: '#1e3a8a', baseX: 42,  baseY: 113, jobs: ['af_leader','af_pilot','heavy_armor','engineer','siege','infantry'] },
+    solarion:   { id: 'solarion',   name: 'SOLARION',   tag: 'SOLR', suit: '#d97706', vest: '#78350f', baseX: 184, baseY: 113, jobs: ['af_leader','af_pilot','scout','medic','desert_cmd','support'] },
+    frostguard: { id: 'frostguard', name: 'FROSTGUARD', tag: 'FRST', suit: '#0891b2', vest: '#164e63', baseX: 113, baseY: 42,  jobs: ['arctic_recon','af_pilot','cryo_eng','scout','infantry','medic'] },
+    redcrest:   { id: 'redcrest',   name: 'REDCREST',   tag: 'REDC', suit: '#dc2626', vest: '#7f1d1d', baseX: 113, baseY: 184, jobs: ['strike_cmd','af_pilot','armor','demolition','infantry','support'] }
+  };
+  const PROTO_JOB_INFO = {
+    af_leader:    { name: 'AIR FORCE LEADER',  zone: 'AIRFIELD HANGAR',  desc: '+10% speed & wider squad command reach.' },
+    af_pilot:     { name: 'AIR FORCE PILOT',   zone: 'AIRFIELD RUNWAY',  desc: '+15% speed, high-airspace 120m access.' },
+    scout:        { name: 'SCOUT',             zone: 'OVERLOOK RIDGE',   desc: '+22% sprint speed & fast recon.' },
+    arctic_recon: { name: 'ARCTIC RECON',      zone: 'FROST RIDGE',      desc: 'Frostguard unique: +22% speed stealth scout.' },
+    infantry:     { name: 'GROUND INFANTRY',   zone: 'COMMAND POST',     desc: 'Balanced frontline fighter for your kingdom.' },
+    desert_cmd:   { name: 'DESERT COMMANDO',   zone: 'SOLARION BASE',    desc: 'Solarion unique: agile raid specialist.' },
+    armor:        { name: 'ARMOR / DRIVER',    zone: 'MOTOR POOL LOT',   desc: '+35 starting armor & car mastery.' },
+    heavy_armor:  { name: 'HEAVY ARMOR',       zone: 'IRONVALE DEPOT',   desc: 'Ironvale unique: +35 heavy plating.' },
+    engineer:     { name: 'ENGINEER',          zone: 'MOTOR POOL BAY',   desc: 'Auto-regenerates +2.5 armor/sec.' },
+    cryo_eng:     { name: 'CRYO ENGINEER',     zone: 'FROSTGUARD LAB',   desc: 'Frostguard unique: +2.5 armor/sec regen.' },
+    medic:        { name: 'FIELD MEDIC',       zone: 'FIELD HOSPITAL',   desc: 'Passively heals +5 HP/sec in battle.' },
+    support:      { name: 'TACTICAL SUPPORT',  zone: 'COMMAND POST',     desc: '+14% weapon damage & supply edge.' },
+    siege:        { name: 'SIEGE SPECIALIST',  zone: 'IRONVALE WALL',    desc: 'Ironvale unique: +14% heavy damage.' },
+    demolition:   { name: 'DEMOLITIONIST',     zone: 'REDCREST GATE',    desc: 'Redcrest unique: +14% blast damage.' },
+    strike_cmd:   { name: 'STRIKE COMMANDER',  zone: 'REDCREST KEEP',    desc: 'Redcrest unique: +14% lead assault power.' }
+  };
+  let _protoWaitInterval = null;
+  function startProto10sMatchmaking() {
+    if (!protoState.unlocked) return;
+    if (getProtoGateStatus().ready) { openProtoCountryFlow(); return; }
+    if ($('proto-overlay')) $('proto-overlay').classList.add('hidden');
+    if ($('proto-wait-overlay')) $('proto-wait-overlay').classList.remove('hidden');
+    let left = 10;
+    const tEl = $('proto-wait-timer');
+    if (tEl) tEl.textContent = left + 's';
+    if (!onlineState.wsConnected && typeof connectOnline === 'function') { try { onlineState.enabled = true; connectOnline(); } catch (_) {} }
+    if (typeof sendNet === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
+    if (_protoWaitInterval) clearInterval(_protoWaitInterval);
+    _protoWaitInterval = setInterval(() => {
+      if (getProtoGateStatus().ready) {
+        clearInterval(_protoWaitInterval); _protoWaitInterval = null;
+        if ($('proto-wait-overlay')) $('proto-wait-overlay').classList.add('hidden');
+        openProtoCountryFlow();
+        return;
+      }
+      left--;
+      if (tEl) tEl.textContent = Math.max(0, left) + 's';
+      if (typeof sendNet === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
+      if (left <= 0) {
+        clearInterval(_protoWaitInterval); _protoWaitInterval = null;
+        if ($('proto-wait-overlay')) $('proto-wait-overlay').classList.add('hidden');
+        renderPrototypeList();
+        if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
+        showToast('NO PARTNER FOUND IN 10s — TRY AGAIN', 2.8);
+      }
+    }, 1000);
+  }
+  if ($('proto-wait-cancel')) $('proto-wait-cancel').addEventListener('click', () => {
+    if (_protoWaitInterval) { clearInterval(_protoWaitInterval); _protoWaitInterval = null; }
+    if ($('proto-wait-overlay')) $('proto-wait-overlay').classList.add('hidden');
+    renderPrototypeList();
+    if ($('proto-overlay')) $('proto-overlay').classList.remove('hidden');
+  });
+  let _micStream = null;
+  if ($('mic-btn')) $('mic-btn').addEventListener('click', async () => {
+    const lbl = $('mic-btn-label'), btn = $('mic-btn');
+    if (_micStream) {
+      _micStream.getTracks().forEach(t => t.stop());
+      _micStream = null;
+      if (lbl) lbl.textContent = 'MIC';
+      if (btn) btn.style.color = '';
+      showToast('MIC OFF', 1.4);
+      return;
+    }
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no_mic');
+      _micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (lbl) lbl.textContent = 'LIVE';
+      if (btn) btn.style.color = '#22c55e';
+      showToast('MIC LIVE', 1.8);
+    } catch (_) {
+      showToast('NO MIC FOUND OR BLOCKED', 2.4);
+    }
+  });
+  // Job definitions live in PROTO_KINGDOMS + PROTO_JOB_INFO above
+
   const protoPeerCaps = new Map();
-  const protoState = { unlocked: false, pendingCountry: null, selectedJob: 'infantry' };
+  const protoState = { unlocked: false, pendingCountry: null, selectedKingdom: 'ironvale', selectedJob: 'infantry' };
   function getLocalCap() {
     const isPhone = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '') || (window.innerWidth <= 900 && ('ontouchstart' in window));
     const cores = navigator.hardwareConcurrency || 4;
@@ -8947,7 +9129,25 @@
     const deployBtn = $('proto-job-deploy');
     if (grid) {
       grid.innerHTML = '';
-      for (const j of PROTO_JOBS) {
+      const _kd = PROTO_KINGDOMS[protoState.selectedKingdom] || PROTO_KINGDOMS.ironvale;
+      const _kBar = document.createElement('div');
+      _kBar.style.cssText = 'grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;';
+      for (const kKey of Object.keys(PROTO_KINGDOMS)) {
+        const kk = PROTO_KINGDOMS[kKey];
+        const kb = document.createElement('button');
+        kb.type = 'button'; kb.className = 'btn-sec';
+        kb.style.cssText = 'flex:1;padding:6px 4px;font-size:10px;font-weight:800;border-color:' + (protoState.selectedKingdom === kk.id ? kk.suit : 'rgba(148,163,184,0.3)') + ';color:' + (protoState.selectedKingdom === kk.id ? '#fff' : '#cbd5e1') + ';';
+        kb.textContent = kk.name;
+        kb.addEventListener('click', () => {
+          protoState.selectedKingdom = kk.id;
+          protoState.selectedJob = kk.jobs[0];
+          openProtoJobScreen();
+        });
+        _kBar.appendChild(kb);
+      }
+      grid.appendChild(_kBar);
+      const _jobList = _kd.jobs.map(jid => ({ id: jid, ...PROTO_JOB_INFO[jid] }));
+      for (const j of _jobList) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'btn-sec';
         b.style.cssText = 'padding:9px;text-align:left;display:flex;flex-direction:column;gap:3px;border-color:' + (protoState.selectedJob === j.id ? '#22c55e' : 'rgba(148,163,184,0.35)') + ';';
@@ -8961,7 +9161,7 @@
       }
     }
     if (deployBtn && protoState.selectedJob) {
-      const sel = PROTO_JOBS.find(x => x.id === protoState.selectedJob);
+      const sel = PROTO_JOB_INFO[protoState.selectedJob];
       deployBtn.disabled = false;
       deployBtn.textContent = sel ? `DEPLOY AS ${sel.name}` : 'DEPLOY';
     }
@@ -8989,6 +9189,7 @@
     if (!protoState.unlocked || !getProtoGateStatus().ready) return;
     closeAllDevOverlays();
     config.mapKey = 'neighborhood';
+    config.mode = 'kingdoms';
     if (typeof sendNet === 'function') sendNet({ type: 'proto_start', mapKey: 'neighborhood', id: onlineState.myId });
     startMatch();
   });
@@ -9051,13 +9252,11 @@
         btn.className = 'btn-main';
         btn.style.cssText = 'width:100%;margin-top:10px;padding:8px 12px;font-size:12px;';
         const _g = (p.id === 'main_game_mode') ? getProtoGateStatus() : { ready: true };
-        btn.textContent = _g.ready ? 'LAUNCH PROTOTYPE' : 'NEEDS ONLINE COMPUTER + PARTNER';
-        if (!_g.ready) {
-          btn.disabled = true;
-          btn.style.opacity = '0.55';
-          btn.style.cursor = 'not-allowed';
-        }
-        btn.addEventListener('click', () => { closeAllDevOverlays(); p.launch(); });
+        btn.textContent = _g.ready ? 'JOIN PROTOTYPE 01' : 'FIND PARTNER (10s WAIT) • JOIN';
+        btn.addEventListener('click', () => {
+          if (p.id === 'main_game_mode') startProto10sMatchmaking();
+          else { closeAllDevOverlays(); p.launch(); }
+        });
         card.appendChild(btn);
       }
       list.appendChild(card);
