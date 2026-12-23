@@ -9221,7 +9221,7 @@
     let left = 10;
     const tEl = $('proto-wait-timer');
     if (tEl) tEl.textContent = left + 's';
-    if (!onlineState.wsConnected && typeof connectOnline === 'function') { try { onlineState.enabled = true; connectOnline(); } catch (_) {} }
+    if ((!onlineState.ws || onlineState.ws.readyState > 1) && typeof connectOnline === 'function') { try { onlineState.enabled = true; connectOnline(); } catch (_) {} }
     if (typeof sendNet === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
     if (_protoWaitInterval) clearInterval(_protoWaitInterval);
     _protoWaitInterval = setInterval(() => {
@@ -9233,6 +9233,12 @@
       }
       left--;
       if (tEl) tEl.textContent = Math.max(0, left) + 's';
+      const _wsNote = $('proto-wait-msg') || document.querySelector('#proto-wait-overlay p');
+      if (_wsNote) {
+        _wsNote.textContent = onlineState.wsConnected
+          ? 'Connected to relay — waiting for another 6665-unlocked device...'
+          : 'Waking online relay & searching for another 6665-unlocked device...';
+      }
       if (typeof sendNet === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
       if (left <= 0) {
         clearInterval(_protoWaitInterval); _protoWaitInterval = null;
@@ -9502,13 +9508,15 @@
     // Let the browser repaint the closed modal BEFORE building the 226x226 WebGL mesh
     requestAnimationFrame(() => setTimeout(() => {
       try {
+        if (_protoWaitInterval) { clearInterval(_protoWaitInterval); _protoWaitInterval = null; }
         closeAllDevOverlays();
         config.mapKey = 'neighborhood';
         config.mode = 'kingdoms';
         startMatch();
         if (typeof sendNet === 'function') {
-          sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
-          sendNet({ type: 'proto_start', mapKey: 'neighborhood', id: onlineState.myId });
+          const _myCap = getLocalCap();
+          sendNet({ type: 'proto_cap', id: onlineState.myId, cap: _myCap });
+          sendNet({ type: 'proto_start', mapKey: 'neighborhood', id: onlineState.myId, cap: _myCap });
         }
       } catch (err) {
         console.error('DEPLOY FAILED:', err);
@@ -9616,6 +9624,9 @@
         AudioFX.ping();
       } else if (devPinBuf === '6665') {
         protoState.unlocked = true;
+        if ((!onlineState.ws || onlineState.ws.readyState > 1) && typeof connectOnline === 'function') {
+          try { onlineState.enabled = true; connectOnline(); } catch (_) {}
+        }
         if (typeof sendNet === 'function') sendNet({ type: 'proto_cap', id: onlineState.myId, cap: getLocalCap() });
         $('dev-pin-overlay').classList.add('hidden');
         renderPrototypeList();
@@ -10151,6 +10162,7 @@
         }
       }
       if ($('proto-overlay') && !$('proto-overlay').classList.contains('hidden')) renderPrototypeList();
+      if ($('proto-wait-overlay') && !$('proto-wait-overlay').classList.contains('hidden') && getProtoGateStatus().ready) { if (_protoWaitInterval) { clearInterval(_protoWaitInterval); _protoWaitInterval = null; } $('proto-wait-overlay').classList.add('hidden'); openProtoCountryFlow(); }
       return;
     }
     if (msg.type === 'proto_world_sync') {
@@ -10177,7 +10189,11 @@
       return;
     }
     if (msg.type === 'proto_start') {
-      if (protoState.unlocked && getProtoGateStatus().ready) {
+      if (msg.id && msg.id !== onlineState.myId && msg.cap) {
+        protoPeerCaps.set(msg.id, msg.cap);
+      }
+      if (protoState.unlocked) {
+        if (_protoWaitInterval) { clearInterval(_protoWaitInterval); _protoWaitInterval = null; }
         if (state === 'playing' && map && map.isNeighborhood) {
           showToast('NEW PLAYER JOINED KINGDOMS WARZONE!', 2.0);
           return;
@@ -10185,7 +10201,7 @@
         closeAllDevOverlays();
         config.mapKey = 'neighborhood';
         config.mode = 'kingdoms';
-        startMatch();
+        try { startMatch(); } catch (err) { console.error('proto_start failed:', err); }
       }
       return;
     }
