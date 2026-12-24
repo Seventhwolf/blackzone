@@ -256,6 +256,13 @@
     #phone-move-zone { bottom: 118px !important; left: 14px !important; }
     .phone-btns { bottom: 118px !important; right: 14px !important; }
   }
+  @media (pointer: coarse) and (min-width: 700px) {
+    #phone-move-zone { width: 132px; height: 132px; bottom: 86px !important; left: 26px !important; }
+    #phone-move-knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+    .phone-btns { grid-template-columns: repeat(2, 68px); gap: 10px; bottom: 86px !important; right: 26px !important; }
+    .phone-btn { width: 68px; height: 52px; font-size: 12px; }
+    .phone-btn.fire { height: 60px; font-size: 14px; }
+  }
   #phone-move-zone { position: fixed; left: 16px; bottom: 20px; width: 104px; height: 104px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(15,23,42,0.28); pointer-events: auto; touch-action: none; }
   #phone-move-knob { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; background: rgba(255,255,255,0.34); border: 1px solid rgba(255,255,255,0.45); pointer-events: none; }
   .phone-btns { position: fixed; right: 16px; bottom: 20px; display: grid; grid-template-columns: repeat(2, 54px); gap: 8px; pointer-events: auto; }
@@ -1713,6 +1720,23 @@
 
     const spBlue = [[98.5,20.5],[24.5,CY],[CX,CY],[CX,170.5],[175.5,CY]];
     const spRed  = [[146,68],[146,132],[56,68],[56,132],[122,94]];
+    // Dramatic 360-degree snow-capped mountain range framing the main Kingdoms Warzone skyline
+    for (let mi = 0; mi < 26; mi++) {
+      const mang = (mi / 26) * Math.PI * 2;
+      const mdist = 132 + ((mi * 17) % 30);
+      const mx = 113 + Math.cos(mang) * mdist;
+      const my = 113 + Math.sin(mang) * mdist;
+      const mr = 22 + ((mi * 7) % 15);
+      const mh = 36 + ((mi * 13) % 36);
+      const mcol = mi % 3 === 0 ? '#3f5242' : (mi % 3 === 1 ? '#4e4b45' : '#4a5562');
+      richProps.push({ k: 'mountain', x: mx, y: my, r: mr, h: mh, col: mcol });
+    }
+    // Closer foothills along the scenic horizon
+    for (let fi = 0; fi < 14; fi++) {
+      const fang = (fi / 14) * Math.PI * 2 + 0.14;
+      const fdist = 120 + ((fi * 11) % 10);
+      richProps.push({ k: 'mountain', x: 113 + Math.cos(fang) * fdist, y: 113 + Math.sin(fang) * fdist, r: 15 + (fi % 6) * 2, h: 18 + (fi % 5) * 4, col: '#4b5a47' });
+    }
     return {
       name: 'KINGDOMS WARZONE', desc: 'Prototype 01 • Giant 226×226 Map (Mountains, Hills & Fields) • 120m Airspace • Kingdoms vs. Kingdoms (Last Standing Wins)',
       skyTop: '#3e3a36', skyBot: '#8b7d6b', ceilTop: '#564d44', ceilBot: '#3a342e',
@@ -3695,10 +3719,12 @@
       gl.uniform1f(loc.uFocalY, (focalPx * 2) / Math.max(1, h));
       gl.uniform2f(loc.uShake, (shakeX * 2) / Math.max(1, w), -((shakeY + bobY) * 2) / Math.max(1, h));
       gl.uniform1f(loc.uNear, 0.14);
-      gl.uniform1f(loc.uFar, Math.max(300.0, perfStats.fogEnd + 35.0));
+      const _effFogEnd = (m && m.isNeighborhood) ? Math.max(perfStats.fogEnd, 225.0) : perfStats.fogEnd;
+      const _effFogStart = (m && m.isNeighborhood) ? Math.max(perfStats.fogStart, 62.0) : perfStats.fogStart;
+      gl.uniform1f(loc.uFar, Math.max(320.0, _effFogEnd + 45.0));
       gl.uniform3f(loc.uFogCol, fr / 255, fg / 255, fb / 255);
-      gl.uniform1f(loc.uFogStart, perfStats.fogStart);
-      gl.uniform1f(loc.uFogEnd, perfStats.fogEnd);
+      gl.uniform1f(loc.uFogStart, _effFogStart);
+      gl.uniform1f(loc.uFogEnd, _effFogEnd);
       gl.uniform1f(loc.uLodStart, perfStats.lodStart);
       gl.uniform1f(loc.uLodRange, perfStats.lodRange);
       gl.uniform1f(loc.uQuality, perfStats.tier === 'PHOTO+' ? 4.2 : perfStats.tier === 'EXTREME' ? 3.7 : perfStats.tier === 'REALISM+' ? 3.2 : perfStats.tier === 'CINEMA' ? 2.6 : perfStats.tier === 'ULTRA' ? 2.0 : perfStats.tier === 'HIGH' ? 1.5 : perfStats.tier === 'MED' ? 0.9 : 0.0);
@@ -4522,19 +4548,54 @@
               addBox(x-0.18*s, y-0.18*s, 0.85*s, x+0.18*s, y+0.18*s, 2.25*s, rp.col);
             } else if (rp.k === 'pole') {
               addBox(x-0.11, y-0.11, 0, x+0.11, y+0.11, 4.4*s, rp.col);
-              addBox(x-0.55, y-0.09, 4.2*s, x+0.55, y+0.09, 4.4*s, rp.col);
+              addBox(x-0.82, y-0.09, 4.2*s, x+0.82, y+0.09, 4.4*s, rp.col);
+              // Bright glowing warm-white streetlight fixtures on both ends of the crossbar (emissive = 1.0!)
+              addBox(x-0.88, y-0.20, 4.02*s, x-0.50, y+0.20, 4.24*s, '#fff6cc', 1.0);
+              addBox(x+0.50, y-0.20, 4.02*s, x+0.88, y+0.20, 4.24*s, '#fff6cc', 1.0);
+              // Soft warm illuminated ground pool directly beneath each streetlight
+              addBox(x-2.1, y-2.1, 0.02, x+2.1, y+2.1, 0.032, '#f5d27a', 0.34);
             } else if (rp.k === 'cone') {
               addBox(x-0.18, y-0.18, 0, x+0.18, y+0.18, 0.10, '#1f2937');
               addBox(x-0.11, y-0.11, 0.08, x+0.11, y+0.11, 0.56, rp.col);
             } else if (rp.k === 'tower') {
               addBox(x-0.45*s, y-0.45*s, 0, x+0.45*s, y+0.45*s, 6.5*s, rp.col);
-              addBox(x-0.12, y-0.12, 6.5*s, x+0.12, y+0.12, 10.5*s, '#ef4444', 0.85);
+              addBox(x-0.12, y-0.12, 6.5*s, x+0.12, y+0.12, 10.5*s, '#ef4444', 0.92);
+              // High-visibility aviation beacon lamp cap at tower peak
+              addBox(x-0.34, y-0.34, 10.35*s, x+0.34, y+0.34, 10.95*s, '#ff4d4d', 1.0);
+              // Ground perimeter flood-marker lights
+              addBox(x-0.55*s, y-0.55*s, 0.1, x+0.55*s, y+0.55*s, 0.35, '#fde047', 0.78);
             } else if (rp.k === 'mountain') {
-              const mr = rp.r || 12, mh = rp.h || 16;
-              addBox(x - mr, y - mr, 0, x + mr, y + mr, mh * 0.34, '#4b4641');
-              addBox(x - mr*0.72, y - mr*0.72, mh*0.32, x + mr*0.72, y + mr*0.72, mh * 0.66, '#57534e');
-              addBox(x - mr*0.44, y - mr*0.44, mh*0.64, x + mr*0.44, y + mr*0.44, mh * 0.88, '#78716c');
-              addBox(x - mr*0.20, y - mr*0.20, mh*0.86, x + mr*0.20, y + mr*0.20, mh, '#e2e8f0');
+              const mr = rp.r || 18, mh = rp.h || 34;
+              const segs = 8;
+              const addPeakTier = (cx, cy, z0, z1, r0, r1, colHex, seedOff = 0) => {
+                const rgb = hexToRGB(colHex);
+                for (let s = 0; s < segs; s++) {
+                  const a0 = (s / segs) * Math.PI * 2 + seedOff;
+                  const a1 = ((s + 1) / segs) * Math.PI * 2 + seedOff;
+                  const j0 = 0.82 + 0.32 * Math.abs(Math.sin(a0 * 3.0 + cx * 0.13));
+                  const j1 = 0.82 + 0.32 * Math.abs(Math.sin(a1 * 3.0 + cy * 0.13));
+                  const p0 = [cx + Math.cos(a0) * r0 * j0, cy + Math.sin(a0) * r0 * j0, z0];
+                  const p1 = [cx + Math.cos(a1) * r0 * j1, cy + Math.sin(a1) * r0 * j1, z0];
+                  const p2 = [cx + Math.cos(a1) * r1 * j1, cy + Math.sin(a1) * r1 * j1, z1];
+                  const p3 = [cx + Math.cos(a0) * r1 * j0, cy + Math.sin(a0) * r1 * j0, z1];
+                  const mx = Math.cos((a0 + a1) * 0.5), my = Math.sin((a0 + a1) * 0.5);
+                  const shade = 0.72 + 0.32 * Math.max(0, mx * 0.55 - my * 0.75 + 0.35);
+                  for (const p of (r1 > 0.05 ? [p0, p1, p2, p0, p2, p3] : [p0, p1, p2])) {
+                    ev.push(p[0], p[1], p[2], Math.min(1, rgb[0] * shade), Math.min(1, rgb[1] * shade), Math.min(1, rgb[2] * shade), mx, my, 0.45, 0.0, 1.0);
+                  }
+                }
+              };
+              // Lower forest/alpine base + mid granite crag + bright snow-capped summit!
+              const baseCol = rp.col || '#475544';
+              addPeakTier(x, y, 0.0, mh * 0.36, mr, mr * 0.62, baseCol, 0.0);
+              addPeakTier(x, y, mh * 0.34, mh * 0.72, mr * 0.64, mr * 0.28, '#64605c', 0.18);
+              addPeakTier(x, y, mh * 0.70, mh, mr * 0.30, 0.0, '#eef2f6', 0.31);
+              // Optional twin shoulder ridge for majestic range silhouette
+              if (mr > 16) {
+                const ox = Math.cos(x * 0.37) * mr * 0.55, oy = Math.sin(y * 0.29) * mr * 0.55;
+                addPeakTier(x + ox, y + oy, 0.0, mh * 0.58, mr * 0.58, mr * 0.22, '#57534e', 0.45);
+                addPeakTier(x + ox, y + oy, mh * 0.56, mh * 0.74, mr * 0.24, 0.0, '#dce5ef', 0.6);
+              }
             } else if (rp.k === 'hill') {
               const hr = rp.r || 9, hh = rp.h || 2.5;
               addBox(x - hr, y - hr*0.85, 0, x + hr, y + hr*0.85, hh * 0.5, rp.col);
@@ -9436,23 +9497,210 @@
     updateHUD();
   }
   if ($('job-ability-btn')) $('job-ability-btn').addEventListener('click', (e) => { e.stopPropagation(); triggerJobAbility(); });
+  // --- Real Two-Way Online Voice Chat (WebRTC Audio Mesh over existing WebSocket Relay) ---
   let _micStream = null;
+  let _micMuted = true;
+  const _voicePeers = new Map(); // peerId -> { pc, audioEl, pendingIce: [], remoteName }
+  const _voiceIceServers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ];
+  let _voiceAudioUnlocked = false;
+  function unlockRemoteVoiceAudio() {
+    _voiceAudioUnlocked = true;
+    for (const vp of _voicePeers.values()) {
+      if (vp.audioEl && vp.audioEl.paused && vp.audioEl.srcObject) {
+        vp.audioEl.play().catch(() => {});
+      }
+    }
+  }
+  window.addEventListener('pointerdown', unlockRemoteVoiceAudio, { passive: true });
+  window.addEventListener('touchstart', unlockRemoteVoiceAudio, { passive: true });
+
+  function getOrCreateVoicePeer(peerId, peerName) {
+    if (!peerId || peerId === onlineState.myId) return null;
+    if (_voicePeers.has(peerId)) {
+      const existing = _voicePeers.get(peerId);
+      if (peerName && !existing.remoteName) existing.remoteName = peerName;
+      return existing;
+    }
+    if (typeof RTCPeerConnection === 'undefined') return null;
+    const pc = new RTCPeerConnection({ iceServers: _voiceIceServers });
+    const audioEl = document.createElement('audio');
+    audioEl.autoplay = true;
+    audioEl.playsInline = true; // Required for iOS / iPadOS Safari!
+    audioEl.setAttribute('playsinline', '');
+    audioEl.volume = 1.0;
+    audioEl.style.display = 'none';
+    document.body.appendChild(audioEl);
+    const vp = { pc, audioEl, pendingIce: [], remoteName: peerName || 'PLAYER', makingOffer: false };
+    _voicePeers.set(peerId, vp);
+
+    // Attach our live mic track if mic is currently active
+    if (_micStream && !_micMuted) {
+      for (const track of _micStream.getAudioTracks()) {
+        try { pc.addTrack(track, _micStream); } catch (_) {}
+      }
+    } else {
+      // Receive-only so we can STILL hear anyone else talking even when our own mic is off!
+      try { pc.addTransceiver('audio', { direction: 'recvonly' }); } catch (_) {}
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate && typeof sendNet === 'function') {
+        sendNet({ type: 'rtc_ice', to: peerId, candidate: ev.candidate });
+      }
+    };
+    pc.ontrack = (ev) => {
+      const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+      if (audioEl.srcObject !== stream) {
+        audioEl.srcObject = stream;
+      }
+      audioEl.play().then(() => {
+        showToast(`VOICE CONNECTED: ${vp.remoteName || 'PLAYER'}`, 1.8);
+      }).catch(() => {
+        showToast(`TAP TO HEAR ${vp.remoteName || 'PLAYER'}`, 2.2);
+      });
+    };
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState;
+      if (st === 'failed' || st === 'closed') {
+        closeVoicePeer(peerId);
+      }
+    };
+    return vp;
+  }
+
+  function closeVoicePeer(peerId) {
+    const vp = _voicePeers.get(peerId);
+    if (!vp) return;
+    try { vp.pc.close(); } catch (_) {}
+    try { if (vp.audioEl) { vp.audioEl.srcObject = null; vp.audioEl.remove(); } } catch (_) {}
+    _voicePeers.delete(peerId);
+  }
+
+  function attachLocalMicToAllVoicePeers() {
+    if (!_micStream) return;
+    const track = _micStream.getAudioTracks()[0];
+    if (!track) return;
+    for (const [peerId, vp] of _voicePeers) {
+      const senders = vp.pc.getSenders ? vp.pc.getSenders() : [];
+      const audioSender = senders.find(s => s.track && s.track.kind === 'audio');
+      if (audioSender) {
+        audioSender.replaceTrack(track).catch(() => {});
+      } else {
+        try {
+          vp.pc.addTrack(track, _micStream);
+          // Renegotiate offer so the other player immediately hears us!
+          callVoicePeer(peerId, vp.remoteName, true);
+        } catch (_) {}
+      }
+    }
+  }
+
+  async function callVoicePeer(peerId, peerName, forceRenegotiate = false) {
+    if (!peerId || peerId === onlineState.myId || typeof sendNet !== 'function') return;
+    if (!forceRenegotiate && onlineState.myId > peerId && !_voicePeers.has(peerId)) {
+      // Polite tie-break: lower ID creates the initial offer; higher ID answers
+      sendNet({ type: 'rtc_hello', to: peerId, name: onlineState.myName || 'PLAYER' });
+      return;
+    }
+    const vp = getOrCreateVoicePeer(peerId, peerName);
+    if (!vp || vp.makingOffer) return;
+    try {
+      vp.makingOffer = true;
+      const offer = await vp.pc.createOffer({ offerToReceiveAudio: true });
+      await vp.pc.setLocalDescription(offer);
+      sendNet({ type: 'rtc_offer', to: peerId, sdp: vp.pc.localDescription, name: onlineState.myName || 'PLAYER' });
+    } catch (_) {
+    } finally {
+      vp.makingOffer = false;
+    }
+  }
+
+  async function handleVoiceSignal(msg) {
+    if (!msg || !msg.sender || msg.sender === onlineState.myId) return;
+    if (msg.to && msg.to !== onlineState.myId) return;
+    const fromId = msg.sender;
+    const fromName = msg.name || ((onlineState.peers.get(fromId) || {}).name) || 'PLAYER';
+    if (msg.type === 'rtc_hello') {
+      // Someone turned on their mic or joined — connect so we can hear them!
+      if (_micStream && !_micMuted) {
+        callVoicePeer(fromId, fromName, true);
+      } else if (onlineState.myId < fromId || !_voicePeers.has(fromId)) {
+        callVoicePeer(fromId, fromName, true);
+      }
+      return;
+    }
+    const vp = getOrCreateVoicePeer(fromId, fromName);
+    if (!vp) return;
+    try {
+      if (msg.type === 'rtc_offer' && msg.sdp) {
+        await vp.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        if (_micStream && !_micMuted) {
+          const track = _micStream.getAudioTracks()[0];
+          const audioSender = (vp.pc.getSenders ? vp.pc.getSenders() : []).find(s => s.track && s.track.kind === 'audio');
+          if (track && !audioSender) {
+            try { vp.pc.addTrack(track, _micStream); } catch (_) {}
+          }
+        }
+        const answer = await vp.pc.createAnswer();
+        await vp.pc.setLocalDescription(answer);
+        sendNet({ type: 'rtc_answer', to: fromId, sdp: vp.pc.localDescription, name: onlineState.myName || 'PLAYER' });
+        for (const c of vp.pendingIce) {
+          try { await vp.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        }
+        vp.pendingIce = [];
+      } else if (msg.type === 'rtc_answer' && msg.sdp) {
+        await vp.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        for (const c of vp.pendingIce) {
+          try { await vp.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        }
+        vp.pendingIce = [];
+      } else if (msg.type === 'rtc_ice' && msg.candidate) {
+        if (vp.pc.remoteDescription && vp.pc.remoteDescription.type) {
+          await vp.pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+        } else {
+          vp.pendingIce.push(msg.candidate);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function broadcastMicReady() {
+    if (typeof sendNet !== 'function') return;
+    for (const [pid, pr] of onlineState.peers) {
+      if (pid === onlineState.myId) continue;
+      callVoicePeer(pid, pr.name || 'PLAYER', true);
+    }
+    sendNet({ type: 'rtc_hello', name: onlineState.myName || 'PLAYER' });
+  }
+
   if ($('mic-btn')) $('mic-btn').addEventListener('click', async () => {
     const lbl = $('mic-btn-label'), btn = $('mic-btn');
-    if (_micStream) {
-      _micStream.getTracks().forEach(t => t.stop());
-      _micStream = null;
+    unlockRemoteVoiceAudio();
+    if (_micStream && !_micMuted) {
+      _micMuted = true;
+      _micStream.getAudioTracks().forEach(t => { t.enabled = false; });
       if (lbl) lbl.textContent = 'MIC';
       if (btn) btn.style.color = '';
-      showToast('MIC OFF', 1.4);
+      showToast('MIC MUTED (CAN STILL HEAR OTHERS)', 1.6);
       return;
     }
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no_mic');
-      _micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!_micStream) {
+        _micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      }
+      _micMuted = false;
+      _micStream.getAudioTracks().forEach(t => { t.enabled = true; });
       if (lbl) lbl.textContent = 'LIVE';
       if (btn) btn.style.color = '#22c55e';
-      showToast('MIC LIVE', 1.8);
+      attachLocalMicToAllVoicePeers();
+      broadcastMicReady();
+      showToast(onlineState.peers.size > 0 ? 'MIC LIVE — TALKING TO SQUAD' : 'MIC LIVE — WAITING FOR PLAYERS', 2.0);
     } catch (_) {
       showToast('NO MIC FOUND OR BLOCKED', 2.4);
     }
@@ -9847,7 +10095,17 @@
   $('menu-ctrl-btn').addEventListener('click', () => { toggleControllerMode(); updatePhoneControls(); });
 
   // --- ONLINE / OFFLINE Mode (30s Matchmaking, Random Equal Teams max 5v5 / 10 Players, Cross-Play Phone + Computer) ---
-  const isTouchPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && window.innerWidth <= 920);
+  const _bzUA = navigator.userAgent || '';
+  const _bzIsIPadOS = /iPad/i.test(_bzUA) || (/Macintosh/i.test(_bzUA) && (navigator.maxTouchPoints || 0) > 1);
+  const _bzIsCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  let isTouchPhone = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk/i.test(_bzUA) || _bzIsIPadOS || _bzIsCoarse || ((navigator.maxTouchPoints || 0) > 1 && ('ontouchstart' in window));
+  // Fallback: first real touch automatically reveals touch controls if UA missed a tablet/phone
+  window.addEventListener('touchstart', () => {
+    if (!isTouchPhone) {
+      isTouchPhone = true;
+      if (typeof updatePhoneControls === 'function') updatePhoneControls();
+    }
+  }, { passive: true, once: true });
   const onlineState = {
     enabled: false,
     myId: 'p_' + Math.random().toString(36).slice(2, 7),
@@ -10331,6 +10589,10 @@
         config.mode = 'kingdoms';
         try { startMatch(); } catch (err) { console.error('proto_start failed:', err); }
       }
+      return;
+    }
+    if (msg.type === 'rtc_hello' || msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') {
+      if (typeof handleVoiceSignal === 'function') handleVoiceSignal(msg);
       return;
     }
     if (msg.type === 'hole') {
